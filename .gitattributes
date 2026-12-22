@@ -1,0 +1,6 @@
+# Jeden koniec linii w repo i w katalogu roboczym: skrypty .sh i mvnw muszą
+# mieć LF także w klonie windowsowym, bo trafiają do obrazów linuksowych.
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.png binary
+*.jar binary

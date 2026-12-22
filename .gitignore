@@ -1,0 +1,42 @@
+# === Java / Maven ===
+target/
+.flattened-pom.xml
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
+
+# === Node / pnpm ===
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+playwright-report/
+test-results/
+
+# === sekrety — w repo wyłącznie .env.example ===
+.env
+.env.*
+!.env.example
+cookies*.txt
+
+# === dane z Instagrama: wideo, eksport Meta, listy linków do prób ===
+/data/
+*.mp4
+*.zip
+links*.txt
+
+# === IDE ===
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+.factorypath
+
+# === lokalne ustawienia Claude Code ===
+.claude/settings.local.json
+
+# === różne ===
+*.log
+HELP.md
+.DS_Store
