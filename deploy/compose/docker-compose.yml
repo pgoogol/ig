@@ -1,0 +1,56 @@
+# Środowisko lokalne. Komendy: CLAUDE.md w katalogu głównym.
+#
+# Porty są wystawione tylko na 127.0.0.1, bo hasło bazy jest jawne.
+
+name: reels
+
+services:
+
+  postgres:
+    image: postgres:19-alpine
+    environment:
+      POSTGRES_DB: reels
+      POSTGRES_USER: reels
+      POSTGRES_PASSWORD: reels
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      # od wersji 18 obraz trzyma dane w podkatalogu z numerem wersji, więc
+      # wolumen montuje się poziom wyżej niż dawne /var/lib/postgresql/data
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U reels -d reels"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  reels-service:
+    build:
+      context: ../..
+      dockerfile: services/reels-service/Dockerfile
+    # sprząta procesy potomne po yt-dlp i ffmpeg
+    init: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - path: ../../.env
+        required: false
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/reels
+      SPRING_DATASOURCE_USERNAME: reels
+      SPRING_DATASOURCE_PASSWORD: reels
+    ports:
+      - "127.0.0.1:8083:8083"
+    volumes:
+      - reels-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8083/actuator/health | grep -q UP"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+
+volumes:
+  postgres-data:
+  reels-data:
