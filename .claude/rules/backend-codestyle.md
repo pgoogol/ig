@@ -108,7 +108,7 @@ JsonNode report = objectMapper.readTree(body);
   return mapper.toResponses(accounts);
   ```
 - Prefer `List.of()`, `Map.of()`, `Set.of()` for immutable collections.
-- Annotate `@NonNull` / `@Nullable` (`org.springframework.lang`) on parameters and
+- Annotate `@NonNull` / `@Nullable` (`org.jspecify.annotations`) on parameters and
   return types of public methods.
 
 ## Loops and chaining

@@ -108,7 +108,7 @@ JsonNode report = objectMapper.readTree(body);
   return mapper.toResponses(accounts);
   ```
 - Preferuj `List.of()`, `Map.of()`, `Set.of()` dla kolekcji niemodyfikowalnych.
-- Oznaczaj `@NonNull` / `@Nullable` (`org.springframework.lang`) na parametrach
+- Oznaczaj `@NonNull` / `@Nullable` (`org.jspecify.annotations`) na parametrach
   i typach zwracanych metod publicznych.
 
 ## Pętle i łańcuchy wywołań
