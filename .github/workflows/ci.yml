@@ -1,0 +1,134 @@
+# Reguła bez kroku, który ją sprawdza, jest tylko prośbą: każdy job odpowiada
+# wierszom tabel „What enforces what" w .claude/rules.
+#
+# Żaden krok nie łączy się z Instagramem, Gemini ani Telegramem.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+
+  java:
+    name: Java — verify z testami integracyjnymi
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      # Testcontainers startuje własnego Postgresa. `verify` odpala też
+      # Spotless, enforcer, ArchUnit i bramkę pokrycia JaCoCo.
+      - name: mvnw verify
+        run: ./mvnw -T 1C -B --no-transfer-progress verify
+
+      - name: Raport pokrycia
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: jacoco
+          path: services/*/target/site/jacoco/
+          if-no-files-found: ignore
+
+  # Serwer w Oracle ma procesor ARM, a komputer w domu x86. Każda wersja obrazu
+  # buduje się i startuje na swoim sprzęcie, bez emulacji.
+  obraz:
+    name: Obraz i start całości (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    env:
+      COMPOSE_FILE: deploy/compose/docker-compose.yml
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Zbuduj i uruchom
+        run: docker compose up -d --build --wait
+
+      - name: Aplikacja odpowiada
+        run: curl --fail --silent --show-error http://localhost:8083/actuator/health
+
+      # bez curl_cffi Instagram odrzuca zapytania niezalogowanych
+      - name: yt-dlp umie udawać przeglądarkę
+        run: |
+          docker compose exec -T reels-service yt-dlp --version
+          docker compose exec -T reels-service yt-dlp --list-impersonate-targets | grep curl_cffi
+
+      - name: Logi
+        if: failure()
+        run: docker compose logs
+
+  kontrola:
+    name: Kontrola reguł
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # gitleaks skanuje historię, nie tylko czubek gałęzi
+          fetch-depth: 0
+
+      # Wersje należą do root pom.xml. <version> w bloku <parent> jest dozwolony,
+      # dlatego wycinamy go przed sprawdzeniem.
+      - name: POM-y modułów bez wersji
+        run: |
+          status=0
+          while IFS= read -r pom; do
+            found=$(sed '/<parent>/,/<\/parent>/d' "$pom" | grep -c '<version>' || true)
+            if [ "$found" -ne 0 ]; then
+              echo "::error file=$pom::$found <version> poza blokiem <parent> — wersje należą do root pom.xml"
+              status=1
+            fi
+          done < <(git ls-files '*/pom.xml')
+          exit $status
+
+      - name: Reguły EN i PL zgodne
+        run: |
+          status=0
+          if ! diff <(ls .claude/rules) <(ls docs/rules-pl); then
+            echo "::error::lista plików reguł różni się między .claude/rules a docs/rules-pl"
+            status=1
+          fi
+          for f in .claude/rules/*.md; do
+            pl="docs/rules-pl/$(basename "$f")"
+            [ -f "$pl" ] || continue
+            if [ "$(grep -c '^## ' "$f")" != "$(grep -c '^## ' "$pl")" ]; then
+              echo "::error file=$pl::inna liczba sekcji niż w oryginale"
+              status=1
+            fi
+          done
+          exit $status
+
+      - name: ShellCheck
+        run: shellcheck deploy/ytdlp/*.sh
+
+      - name: gitleaks
+        uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: 'false'

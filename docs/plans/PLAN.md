@@ -1,0 +1,274 @@
+# Pipeline rolek z IG: aplikacja na Oracle z yt-dlp i widokiem webowym
+
+## Context
+
+Wysyłasz botowi link do rolki i po kilku minutach dostajesz po polsku przepis albo streszczenie. Budujemy część 1 z dokumentu (Spring Boot, PostgreSQL, Gemini, Telegram) i dokładamy widok webowy. Docelowo aplikacja działa na Oracle Cloud za 0 zł. Część 2 (AWS) zostaje odłożona.
+
+Ten plan zastępuje twój plan z 6 grudnia. Jeden etap to jedna gałąź i jeden PR, a po każdym PR czekam na twój merge.
+
+## Decyzje
+
+| Temat | Decyzja | Powód |
+|---|---|---|
+| Pobieranie | yt-dlp z dodatkiem `curl-cffi`, bez konta na Instagramie | Bez opłat. Publiczne rolki działają bez logowania od poprawki z 28.06.2026 |
+| Kolejka | PostgreSQL, bez Kafki | Potrzebujesz ponowień po 2 h i pierwszeństwa bota przed importem, a Kafka nie ma ani jednego, ani drugiego. Status i tak leży w tabeli. Broker domyślnie bierze 1 GB pamięci |
+| Kiedy Kafka | Gdy wynik ma odbierać kilka serwisów, np. `kitchen-service` z archona | Wtedy dokładamy jedno zdarzenie „rolka przeanalizowana", kolejka zostaje w bazie |
+| Reguły | Kopia z `D:\projects\archon` | `CLAUDE.md`, `.claude/rules/` i `docs/rules-pl/` bez plików o Kafce i WebFlux |
+| Układ katalogów | Jak w archonie: `services/`, `apps/web`, `contracts/`, `deploy/` | Reguły działają na te ścieżki bez zmian, a serwis da się później przenieść do archona |
+| Widok | React i Vite według reguł frontu archona | Poprzednio proponowałem Thymeleaf, ale to się z nimi kłóci |
+| Wersje | Najnowsze stabilne, bez wersji beta | Szczegóły niżej |
+
+## Wersje
+
+Stan z 22.12.2026. Na początku każdego etapu sprawdzam je ponownie, a Dependabot co tydzień otwiera PR-y z nowymi (Maven, npm, Docker, GitHub Actions, yt-dlp).
+
+| Obszar | Wersje |
+|---|---|
+| Java i build | Java 25 LTS, Maven 3.10.3, Spring Boot 4.2.1, springdoc 3.3.0, Lombok 1.18.48, MapStruct 1.6.3, Resilience4j 2.4.0 |
+| Dane i integracje | PostgreSQL 19, yt-dlp 2026.12.12, `google-genai` 2.12.0, `telegrambots` 10.4.0 |
+| Testy | Testcontainers 2.0.5, WireMock 3.13.3, ArchUnit 1.5.1, JaCoCo 0.8.16, Spotless 3.12.0 |
+| Front | Node 26 LTS, pnpm 12, React 19.3, Vite 8.4, TypeScript 7.1, TanStack Query 5, Zod 4, Vitest 5, Playwright 1.66 |
+
+- Dla Javy i Node biorę najnowszy LTS. Java 27 jest nowsza, ale nie jest wydaniem LTS i szybko straci poprawki.
+- Gdy dwie najnowsze wersje nie działają razem, biorę najwyższą zgodną i piszę o tym w PR.
+- W skopiowanych regułach zmieniam „Java 21" na 25 i obraz `postgres:16-alpine` na 19.
+
+## Główne ryzyko: Instagram i adresy Oracle
+
+Instagram zwykle odsyła do logowania anonimowy ruch z centrów danych, więc yt-dlp wprost z Oracle prawdopodobnie nie zadziała. Do etapu 7 aplikacja działa u ciebie w domu, więc to ryzyko nie wstrzymuje etapów 1–6. Skrypt do sprawdzenia Oracle dostajesz już w etapie 0. Uruchom go wcześnie, bo zły wynik zmienia decyzję o yt-dlp. Kolejność prób:
+
+1. **Wprost z Oracle.** Jeśli działa, nic nie dokładamy.
+2. **Przez domowe łącze.** Na Oracle dochodzi kontener Tailscale z proxy SOCKS5, a urządzenie w domu działa jako exit node. Tylko yt-dlp używa tego wyjścia (`--proxy`). Gdy urządzenie jest wyłączone, rolki czekają w kolejce, a bot, analiza i widok działają dalej.
+3. **Jeśli zawiodą obie drogi,** wracam do ciebie z decyzją. Zapasowe wyjście to aktor Apify `instagram-data-api/instagram-video-downloader` za ok. 0,0066 $ od rolki.
+
+Drugi koszt tej drogi: Instagram może na jakiś czas ograniczyć niezalogowany ruch z twojego domowego IP. Dlatego pobieramy najwyżej jedną rolkę na minutę i robimy przerwę po pierwszej blokadzie.
+
+## Struktura
+
+```
+CLAUDE.md, pom.xml, mvnw, lombok.config, .env.example
+.claude/rules/, docs/rules-pl/, docs/plans/PLAN.md
+contracts/openapi/reels.yaml
+services/reels-domain/    com.pgoogol.reels.domain   czysta Java
+  model  ingest  render  retry  importer  port
+services/reels-service/   com.pgoogol.reels          Spring Boot
+  reel  ingest  download  analysis  notification  telegram  api  config  common  shared/exception
+apps/web/                 React, src/features/reels (etap 5)
+libs/ts/api-client/       typy z kontraktu (etap 5)
+deploy/compose/           środowisko lokalne
+deploy/oracle/            serwer (etap 7)
+deploy/ytdlp/             requirements.txt, probe.sh
+extension/                rozszerzenie Chrome (etap 8)
+```
+
+Porty w domenie: `VideoDownloader`, `ContentAnalyzer`, `ResultSender`. Wyniki kroków to typy `sealed`, zgodnie z regułami archona.
+
+**Do przeniesienia z archona** (`D:\projects\archon`):
+- `pom.xml`: wtyczki, Surefire i Failsafe po tagu `integration`, JaCoCo 80% dla `*Service`, Spotless, enforcer
+- `.github/workflows/ci.yml`: JDK 25, kontrola wersji w POM-ach, gitleaks
+- z `services/music-service`: `ApiCallGuard`, hierarchia `AppException`, `ErrorCodes`, `GlobalExceptionHandler`, `TestcontainersConfiguration`, `ArchitectureTest`, `OpenApiContractTest`, `Dockerfile`
+- z `apps/web`: `shell/`, `shared/`, `eslint.config.js`, `vite.config.ts`
+
+## Etap 0: szkielet i próba yt-dlp
+
+**Gałąź:** `etap-0-szkielet`
+
+1. Zmieniam `master` na `main`, robię pierwszy commit z `.gitignore` i `.gitattributes`.
+2. Kopiuję reguły. W `CLAUDE.md` opisuję ten serwis. Dodaję `.claude/rules/reels.md`: domena bez Springa, Instagram, Gemini i Telegram tylko przez porty, testy bez sieci.
+3. Root POM i dwa moduły, `ReelsApplication`, Actuator (`health,info`), Flyway bez tabel.
+4. `ArchitectureTest`: zakaz zależności `reels-domain` od Springa, Jacksona i SDK.
+5. `Dockerfile` na `eclipse-temurin:25-jre-alpine` z Pythonem, `ffmpeg` i yt-dlp w osobnym venv. Wersje z sumami kontrolnymi stoją w `deploy/ytdlp/requirements.txt`. Dodaję `dependabot.yml` dla wszystkich ekosystemów, bez automatycznego merge'a.
+6. `deploy/compose/docker-compose.yml`: baza i aplikacja, wolumen `/data`. Obraz PostgreSQL od wersji 18 trzyma dane w innym katalogu niż ten z archona, więc wolumen montuję w `/var/lib/postgresql`.
+7. `deploy/ytdlp/probe.sh`: bierze listę linków, pobiera każdy i wypisuje wynik, czas, rozmiar, obecność dźwięku oraz treść błędu. Opcjonalnie przez proxy.
+8. Przeglądam cztery diagramy z dokumentu, których jeszcze nie widziałem.
+
+**Testy:** start kontekstu na Testcontainers, `ArchitectureTest`, build obrazu na amd64 i arm64 w CI.
+
+**Sprawdzasz:**
+- `/actuator/health` zwraca UP, CI jest zielone
+- `probe.sh` u ciebie w domu pobiera 3–5 rolek z dźwiękiem
+- ten sam skrypt na instancji Oracle: wprost, a potem przez Tailscale. Wystarczy darmowa `VM.Standard.E2.1.Micro`. Ten punkt możesz zrobić później, najpóźniej przed etapem 7
+
+## Etap 1: kolejka i REST
+
+**Gałąź:** `etap-1-kolejka`
+
+1. Kontrakt `contracts/openapi/reels.yaml`: `POST` i `GET /reels/api/v1/reels`, `GET /reels/api/v1/reels/{shortcode}`.
+2. `V1__schemat_bazowy.sql`:
+   - tabela `reel` z kolumnami z dokumentu, a do tego `claimed_at`, `version`, `analysis_model` i `prompt_version`
+   - indeks `(status, next_attempt_at)`, unikalny `shortcode`
+   - tabela `worker_pause` (`worker`, `paused_until`, `reason`), żeby przerwa po blokadzie przetrwała restart
+3. Domena: `ReelStatus`, `ReelSource`, `ContentType`, `RetryPolicy` (odstępy i liczba prób), `ShortcodeParser` dla `/reel/`, `/reels/`, `/p/`, `/tv/`, linków z nazwą użytkownika i z parametrami.
+4. Encja `Reel` i `ReelRepository` (JPA). Natywny SQL tylko dla `FOR UPDATE SKIP LOCKED` i `ON CONFLICT DO NOTHING`.
+5. `ReelQueue.claimNext(from, to)`: krótka transakcja, import na końcu, pomija wstrzymany worker.
+6. `StuckReelReleaser`: co minutę zwalnia rekordy starsze niż 10 minut w DOWNLOADING i ANALYZING, bez zwiększania prób.
+7. `ReelIngestService.submit`:
+
+   | Stan rolki | Wynik |
+   |---|---|
+   | nowa | `Queued` z pozycją w kolejce |
+   | w trakcie | `InProgress` |
+   | gotowa | `AlreadyAnalyzed` |
+   | FAILED | wraca do NEW z zerem prób, `Queued` |
+   | czeka z importu, a link przyszedł z bota | przejmuje `chat_id` i pierwszeństwo, `Queued` |
+
+8. `ReelController`, `GlobalExceptionHandler`, `SecurityFilterChain` z tokenem Bearer. Strony po 20, najwyżej 100.
+
+**Testy:** dwa wątki w `claimNext` dostają różne rekordy, kolejność bot przed importem, każdy wiersz tabeli wyżej, zwalnianie zawieszonych, kontrakt, 401 bez tokenu.
+
+**Sprawdzasz:** wysyłasz link przez `curl` i widzisz rekord NEW. Drugi raz nie powstaje duplikat.
+
+## Etap 2: pobieranie przez yt-dlp
+
+**Gałąź:** `etap-2-pobieranie`
+
+1. Port `VideoDownloader.download(shortcode)` zwraca `DownloadResult`: `Downloaded`, `Unavailable`, `NoVideo`, `Transient`, `Blocked` albo `Misconfigured`.
+2. `YtDlpCommandFactory`: składa listę argumentów bez powłoki. Adres buduje ze sprawdzonego shortcode, nigdy z tekstu użytkownika. Opcje: `--ignore-config`, pierwszy element karuzeli, do 720p, limit 300 MB, opcjonalnie `--proxy` i `--cookies`.
+3. `ProcessRunner`: limit 180 s, odczyt obu strumieni na wątkach wirtualnych, zabicie procesu razem z potomnymi.
+4. `YtDlpMetadataReader`: autor z `channel`, opis z `description`, długość z `duration`, a gdy jej brak, z `ffprobe`.
+5. `YtDlpErrorClassifier` i reakcje:
+
+   | Komunikat yt-dlp | Reakcja |
+   |---|---|
+   | brak wideo w poście | FAILED, `NO_VIDEO` |
+   | treść ograniczona albo tylko dla zalogowanych | FAILED |
+   | przekierowanie do logowania, limit zapytań | rolka wraca do NEW bez straty próby, worker staje na 30 min, potem 2 h i 12 h |
+   | pusta odpowiedź Instagrama | ponowienie po 30 min, 6 h i 24 h, potem FAILED. Trzy różne rolki z rzędu traktujemy jak blokadę |
+   | brak `curl-cffi`, zła konfiguracja, niedostępne proxy | worker staje, próby się nie zużywają |
+   | timeout, 5xx, nieznany błąd | ponowienie po 5 min, 30 min i 2 h, potem FAILED |
+
+6. Plik powstaje w `/data/reels/tmp`, a po sprawdzeniu trafia do `/data/reels/{shortcode}.mp4`.
+7. `DownloadWorker`: jedna rolka na raz, odstęp 60 s plus losowe 0–60 s. Limit importu `reels.import.daily-limit` = 50, więc 300 zaległych przejdzie w około tydzień.
+8. `/actuator/health` pokazuje wersję yt-dlp i to, czy worker jest wstrzymany.
+
+**Testy:** klasyfikator na zapisanych komunikatach, `ProcessRunner` na skrypcie udającym yt-dlp (sukces, zawieszenie, duży stderr), worker na fake'u portu, limit dzienny, przerwa po restarcie.
+
+**Sprawdzasz:** pięć rolek ląduje na dysku z dźwiękiem, opisem i autorem. Usunięta rolka kończy w FAILED z czytelnym powodem.
+
+## Etap 3: analiza w Gemini
+
+**Gałąź:** `etap-3-analiza`
+
+1. Domena: `AnalysisResult`, `Recipe`, `Ingredient`, `Tip`, `Workout` według schematu z dokumentu.
+2. Port `ContentAnalyzer` zwraca `AnalysisOutcome`: `Analyzed`, `InvalidResponse`, `Transient` albo `DailyLimitReached`.
+3. `GeminiAnalyzer` na SDK `google-genai`: wysyła plik przez Files API, czeka na gotowość, prosi o JSON według schematu, sprawdza odpowiedź i usuwa plik także po błędzie. Całość w 5 minut.
+4. Prompt w `resources/llm/reel-analysis/v1/`, wersja w konfiguracji. Opis rolki trafia do promptu jako dane, nie instrukcje.
+5. `AnalysisWorker` na osobnym harmonogramie. 429 i 5xx: po 1 min, 10 min i 1 h. Zły JSON: jedno ponowienie. Dzienny limit wstrzymuje cały worker do północy czasu pacyficznego, żeby kolejne rolki nie traciły prób.
+6. `RecipeFormatter` i wspólny formatter dla reszty. Endpoint `GET /reels/api/v1/reels/{shortcode}/markdown`.
+
+**Testy:** WireMock dla każdego błędu, sprawdzanie schematu, formattery na przykładowych wynikach, usuwanie pliku po błędzie.
+
+**Sprawdzasz:** trzy przepisy mają składniki, kroki i `missingInfo`. Pokazuję ci te same rolki z `gemini-3.8-flash` i `gemini-3.5-flash-lite`, a ty wybierasz domyślny model. Oba mają darmowy tier, a dzienny limit odczytasz w AI Studio.
+
+## Etap 4: bot Telegram (MVP)
+
+**Gałąź:** `etap-4-telegram`
+
+1. `TelegramBotAdapter`: long polling, bez startera Springa. Odpowiada tylko na twój `chat_id`, resztę pomija.
+2. Odpowiedzi: „Przyjęte, w kolejce: N", „Ta rolka już się przetwarza", „Nie widzę linku do rolki", a dla gotowej rolki od razu wynik. Kilka linków w jednej wiadomości też działa.
+3. `TelegramResultSender`: wiadomość w HTML z ucieczką znaków, dzielona po sekcjach powyżej 4096 znaków, i plik `{shortcode}.md`.
+4. `NotificationWorker`: wysyła gotowe i nieudane rolki z pustym `notified_at` i ustawia go po wysyłce. Importu nie wysyła. Nieudaną wysyłkę ponawia bez nowej analizy.
+5. Alarmy w czacie, po jednym na zdarzenie: blokada Instagrama, zła konfiguracja, wyczerpany limit Gemini.
+6. Komenda `/status`: długość kolejki, przerwy, dzisiejsze pobrania.
+
+**Testy:** obcy czat, podział długiej wiadomości, znaki specjalne w przepisie, brak podwójnej wysyłki po restarcie.
+
+**Sprawdzasz:** link z telefonu wraca jako przepis i plik. Potem przepuszczasz 10–20 rolek i poprawiamy prompt.
+
+## Etap 5: widok webowy
+
+**Gałąź:** `etap-5-web`
+
+1. Backend:
+   - `V2__wyszukiwanie.sql`: kolumna `search_text` bez wielkich liter i polskich znaków, więc „zurek" znajdzie „żurek". Zawiera tytuł, składniki, tagi, opis i autora
+   - parametr `q` na liście, `GET …/{shortcode}/video` z przewijaniem (Range), `POST …/{shortcode}/retry`, `GET /reels/api/v1/queue`
+   - logowanie jednym hasłem: skrót BCrypt w zmiennej środowiskowej, sesja, CSRF, blokada po serii błędnych prób. Token Bearer zostaje dla rozszerzenia
+2. Front, `apps/web/src/features/reels`: typy z kontraktu, TanStack Query, `react-hook-form` z `zod`.
+
+   | Ekran | Zawartość |
+   |---|---|
+   | Lista | wyszukiwarka, filtry po typie, kolekcji, źródle i statusie, stronicowanie, stan w adresie |
+   | Rolka | przepis, braki, odtwarzacz wideo, link do IG, pobranie `.md` |
+   | Kolejka | co czeka i dlaczego, błędy z przyciskiem „Ponów", przerwy workerów |
+   | Dodaj | pole na jeden albo wiele linków |
+
+3. Obraz frontu z Caddy: pliki statyczne i proxy do `/reels/api/v1`. Lokalnie działa po HTTP, na Oracle ten sam obraz dostanie HTTPS.
+
+**Testy:** Vitest i MSW, logowanie i CSRF, Range, wyszukiwanie z polskimi znakami, Playwright przez logowanie, listę i rolkę.
+
+**Sprawdzasz:** znajdujesz przepis po składniku na komputerze i na telefonie w tej samej sieci. Bez logowania nic nie widać.
+
+## Etap 6: import eksportu Meta
+
+**Gałąź:** `etap-6-import`
+
+1. Oglądam strukturę twojego prawdziwego ZIP-a. Do repo trafia tylko mała, zmyślona próbka.
+2. `MetaExportParser` w domenie: zapisane posty i kolekcje, z limitem rozmiaru i liczby plików w archiwum.
+3. `POST /reels/api/v1/imports/meta` z parametrem `collections` i formularz w widoku: wgranie, wybór kolekcji, podsumowanie.
+4. Bot wysyła liczbę dodanych i pominiętych.
+
+**Testy:** próbka eksportu, duplikaty, wybrane kolekcje, uszkodzony i zbyt duży ZIP.
+
+**Sprawdzasz:** zaległe rolki są w kolejce z nazwami kolekcji, a nowy link z bota je wyprzedza.
+
+## Etap 7: wdrożenie na Oracle
+
+**Gałąź:** `etap-7-oracle`
+
+**Robisz sam:** konto Pay As You Go z alertem budżetu, instancja `VM.Standard.A1.Flex` (2 OCPU, 12 GB, limit darmowy potwierdzony w dokumentacji Oracle), klucz SSH, subdomena DuckDNS, otwarcie portu 443 w VCN. Jeśli wymaga tego wynik `probe.sh`, także exit node Tailscale w domu. Bez PAYG Oracle może odebrać bezczynną maszynę.
+
+1. `release.yml`: po merge do `main` buduje obrazy arm64 aplikacji i frontu i wysyła je do GitHub Container Registry.
+2. `deploy/oracle/compose.yaml`: aplikacja, PostgreSQL, Caddy, opcjonalnie Tailscale, limity pamięci, restart po awarii.
+3. Caddy z HTTPS i Let's Encrypt. Publiczny jest tylko front i `/reels/api/v1`, a baza i Actuator zostają w sieci kontenerów.
+4. Przeniesienie danych z domu: zatrzymuję aplikację lokalną, przenoszę zrzut bazy i katalog `/data/reels`, porównuję liczbę rekordów i plików. Dwie kopie bota nie mogą działać naraz, bo Telegram odrzuca drugie połączenie.
+5. Codzienny `pg_dump`, 14 kopii na dysku i kopia poza serwerem w Object Storage.
+6. `deploy/oracle/URUCHAMIANIE.md`: instalacja, aktualizacja, powrót do poprzedniej wersji, odtworzenie bazy.
+
+**Testy:** start całego zestawu z `compose.yaml` w CI, Caddy nie przepuszcza `/actuator`, odtworzenie bazy z kopii.
+
+**Sprawdzasz:** bot i widok działają przy wyłączonym komputerze (pobieranie też, o ile nie idzie przez exit node na tym komputerze). Stare przepisy są na miejscu, a serwer wstaje sam po restarcie.
+
+## Etap 8: rozszerzenie Chrome
+
+**Gałąź:** `etap-8-rozszerzenie`
+
+1. TypeScript, Manifest V3, uprawnienia tylko do Instagrama i adresu twojego serwera.
+2. Przycisk „Wyślij" na stronie rolki.
+3. Przycisk „Synchronizuj" na stronie zapisanych: przewija listę, zbiera linki z nazwą kolekcji i wysyła paczkami.
+4. Opcje: adres serwera i token. Żądania wysyła service worker.
+
+**Testy:** zbieranie linków na zapisanych fragmentach HTML, wysyłka paczek, zły token.
+
+**Sprawdzasz:** wysyłasz rolkę jednym kliknięciem, a synchronizacja podaje liczbę nowych.
+
+## Czego potrzebuję od ciebie
+
+| Przed etapem | Co |
+|---|---|
+| 0 | Włączony Docker Desktop. Repo `pgoogol/ig` jest publiczne, więc jeśli wolisz prywatne, zmień to teraz |
+| 2 | 3–5 linków do publicznych rolek |
+| 3 | Klucz Gemini z AI Studio |
+| 4 | Token od BotFather i twój `chat_id` |
+| 6 | Eksport z Instagrama w JSON. Zamów go wcześniej, bo czeka się do kilku dni |
+| 7 | Wynik `probe.sh` z Oracle, konto i instancja, ewentualnie Tailscale w domu |
+
+Sekrety wpisujesz sam do `.env`. Nie wklejaj ich do czatu.
+
+## Weryfikacja
+
+- **Każdy etap:** `./mvnw -T 1C verify` lokalnie i w CI na JDK 25. Od etapu 5 także `pnpm lint`, `pnpm typecheck`, `pnpm test` i `pnpm build`, uruchamiane równolegle z testami Javy.
+- **Etapy 2–4:** próba na prawdziwych rolkach w Docker Compose. W opisie PR piszę, co sprawdziłem na żywo, a czego nie.
+- **Restart:** zatrzymuję aplikację w trakcie pobierania i analizy, po czym sprawdzam, że rolka kończy ścieżkę i wynik przychodzi raz.
+- **Etap 5:** przechodzę cały widok w przeglądarce, na szerokości komputera i telefonu.
+
+## Poza zakresem
+
+Wariant AWS, Kafka, wielu użytkowników oraz przekazywanie przepisów do `kitchen-service` w archonie. To ostatnie ma sens jako osobne zadanie, gdy oba serwisy będą gotowe.
+
+## Wyniki etapu 0 (22.12.2026)
+
+- yt-dlp z domowego łącza pobrał 3 z 3 publicznych rolek z dźwiękiem, bez logowania, po 3–8 sekund każda.
+- Gotowy plik (`-f b`) ma H.264, 720p i dźwięk AAC. Osobne ścieżki mają VP9 i wymagają sklejania, więc są tylko zapasem.
+- Nieistniejąca rolka daje ten sam komunikat co blokada: „Instagram sent an empty media response". Etap 2 musi je rozróżniać po tym, czy zawodzą kolejne rolki, nie po treści.
+- yt-dlp działa przez SOCKS5 wystawione przez `tailscaled`. Samego exit node w domu jeszcze nie sprawdzaliśmy, tak samo jak pobierania z Oracle.
+- Flyway 12.11 ostrzega, że PostgreSQL 19 jest nowszy niż sprawdzona wersja 18. Start i walidacja działają.

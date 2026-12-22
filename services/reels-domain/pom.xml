@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>com.pgoogol</groupId>
+    <artifactId>reels-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <relativePath>../../pom.xml</relativePath>
+  </parent>
+
+  <artifactId>reels-domain</artifactId>
+  <packaging>jar</packaging>
+
+  <name>reels-domain</name>
+  <description>Logika domenowa i porty — czysta Java, bez Springa</description>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-enforcer-plugin</artifactId>
+        <executions>
+          <!--
+            Granica domeny pilnowana na classpathie, a nie tylko w teście:
+            klasy, której tu nie ma, nie da się zaimportować. Dotyczy też
+            zależności przechodnich.
+          -->
+          <execution>
+            <id>domena-bez-frameworkow</id>
+            <goals>
+              <goal>enforce</goal>
+            </goals>
+            <configuration>
+              <rules>
+                <bannedDependencies>
+                  <searchTransitive>true</searchTransitive>
+                  <message>reels-domain to czysta Java: Spring, Jackson i SDK dostawców należą do reels-service.</message>
+                  <excludes>
+                    <exclude>org.springframework*</exclude>
+                    <exclude>org.springframework.boot</exclude>
+                    <exclude>tools.jackson*</exclude>
+                    <exclude>com.fasterxml.jackson*</exclude>
+                    <exclude>com.google.genai</exclude>
+                    <exclude>org.telegram</exclude>
+                  </excludes>
+                </bannedDependencies>
+              </rules>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+
+</project>

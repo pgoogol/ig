@@ -1,0 +1,132 @@
+package com.pgoogol.reels;
+
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields;
+
+import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.importer.ClassFileImporter;
+import com.tngtech.archunit.core.importer.ImportOption;
+import com.tngtech.archunit.lang.ArchRule;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Egzekucja reguł z .claude/rules: granice pakietów, czysta domena i dostawcy
+ * zewnętrzni zamknięci w swoich adapterach.
+ *
+ * <p>{@code allowEmptyShould} jest potrzebne, dopóki pakiety z kolejnych etapów
+ * nie mają jeszcze klas. Reguły obowiązują od pierwszej klasy, która się pojawi.</p>
+ */
+class ArchitectureTest {
+
+    private static final String BASE = "com.pgoogol.reels";
+    private static final String DOMAIN = BASE + ".domain..";
+
+    private static JavaClasses classesUnderTest;
+
+    @BeforeAll
+    static void importClasses() {
+
+        classesUnderTest = new ClassFileImporter()
+            .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+            .importPackages("com.pgoogol");
+    }
+
+    @Test
+    @DisplayName("każda klasa serwisu siedzi pod com.pgoogol.reels")
+    void allClasses_liveUnderServiceBasePackage() {
+
+        // given
+        ArchRule rule = classes()
+            .should().resideInAPackage(BASE + "..")
+            .because("pakiet bezpośrednio pod com.pgoogol kolidowałby z innym serwisem");
+
+        // when / then
+        rule.check(classesUnderTest);
+    }
+
+    @Test
+    @DisplayName("domena zależy tylko od siebie i od Javy")
+    void domain_dependsOnlyOnItselfAndJava() {
+
+        // given
+        ArchRule rule = classes()
+            .that().resideInAPackage(DOMAIN)
+            .should().onlyDependOnClassesThat().resideInAnyPackage(DOMAIN, "java..")
+            .because("logika domenowa nie zna Springa, Jacksona ani SDK dostawców")
+            .allowEmptyShould(true);
+
+        // when / then
+        rule.check(classesUnderTest);
+    }
+
+    @Test
+    @DisplayName("SDK Gemini zna tylko pakiet analysis")
+    void geminiSdk_isUsedOnlyInAnalysis() {
+
+        // when / then
+        onlyPackageMayUse("analysis", "com.google.genai..").check(classesUnderTest);
+    }
+
+    @Test
+    @DisplayName("bibliotekę Telegrama zna tylko pakiet telegram")
+    void telegramSdk_isUsedOnlyInTelegram() {
+
+        // when / then
+        onlyPackageMayUse("telegram", "org.telegram..").check(classesUnderTest);
+    }
+
+    @Test
+    @DisplayName("zewnętrzny proces uruchamia tylko pakiet download")
+    void externalProcess_isStartedOnlyInDownload() {
+
+        // given
+        ArchRule rule = noClasses()
+            .that().resideOutsideOfPackage(BASE + ".download..")
+            .should().dependOnClassesThat().areAssignableTo(ProcessBuilder.class)
+            .orShould().dependOnClassesThat().areAssignableTo(Runtime.class)
+            .because("yt-dlp i ffprobe stoją za portem VideoDownloader");
+
+        // when / then
+        rule.check(classesUnderTest);
+    }
+
+    @Test
+    @DisplayName("kontrolery REST mieszkają wyłącznie w pakiecie api")
+    void controllers_liveOnlyInApiPackage() {
+
+        // given
+        ArchRule rule = classes()
+            .that().haveSimpleNameEndingWith("Controller")
+            .should().resideInAPackage(BASE + ".api..")
+            .because("kontrolery, DTO i mappery trzymamy w api")
+            .allowEmptyShould(true);
+
+        // when / then
+        rule.check(classesUnderTest);
+    }
+
+    @Test
+    @DisplayName("wstrzykiwanie wyłącznie przez konstruktor")
+    void fields_areNotAutowired() {
+
+        // given
+        ArchRule rule = noFields()
+            .should().beAnnotatedWith("org.springframework.beans.factory.annotation.Autowired")
+            .because("reguła stylu: wstrzykiwanie konstruktorem, nigdy @Autowired na polu")
+            .allowEmptyShould(true);
+
+        // when / then
+        rule.check(classesUnderTest);
+    }
+
+    private static ArchRule onlyPackageMayUse(String adapterPackage, String sdkPackage) {
+
+        return noClasses()
+            .that().resideOutsideOfPackage(BASE + "." + adapterPackage + "..")
+            .should().dependOnClassesThat().resideInAPackage(sdkPackage)
+            .because("typy dostawcy nie wychodzą poza pakiet " + adapterPackage);
+    }
+}

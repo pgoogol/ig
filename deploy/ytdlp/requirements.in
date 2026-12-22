@@ -1,0 +1,7 @@
+# Źródło dla requirements.txt. Po zmianie wygeneruj plik z sumami kontrolnymi:
+#   docker run --rm -v "$PWD/deploy/ytdlp:/work" -w /work python:3.14-alpine \
+#     sh -c "pip install -q pip-tools && pip-compile --generate-hashes --strip-extras requirements.in"
+#
+# curl-cffi jest konieczne: bez udawania przeglądarki Instagram odrzuca
+# zapytania niezalogowanych.
+yt-dlp[default,curl-cffi]==2026.12.12

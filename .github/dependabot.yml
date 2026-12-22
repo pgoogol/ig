@@ -1,0 +1,49 @@
+# Wersje mają być zawsze najnowsze stabilne. Dependabot tylko otwiera PR-y,
+# merge zostaje ręczny.
+
+version: 2
+
+updates:
+
+  - package-ecosystem: maven
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      maven:
+        update-types: [minor, patch]
+
+  # Instagram zmienia się często, więc yt-dlp bywa pilniejszy niż reszta
+  - package-ecosystem: pip
+    directory: /deploy/ytdlp
+    schedule:
+      interval: weekly
+    groups:
+      yt-dlp:
+        patterns: ['*']
+
+  - package-ecosystem: docker
+    directory: /services/reels-service
+    schedule:
+      interval: weekly
+    ignore:
+      # trzymamy się najnowszego LTS, a Dependabot nie odróżnia go od reszty
+      - dependency-name: eclipse-temurin
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: docker-compose
+    directory: /deploy/compose
+    schedule:
+      interval: weekly
+    ignore:
+      # nowy major Postgresa wymaga przeniesienia danych i zmiany w testach
+      - dependency-name: postgres
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']

@@ -1,0 +1,32 @@
+spring:
+  application:
+    name: reels-service
+  datasource:
+    # adres i hasło przychodzą ze zmiennych SPRING_DATASOURCE_*, bez wartości
+    # domyślnej: brak bazy ma być widoczny od razu przy starcie
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 3000
+      max-lifetime: 1800000
+      leak-detection-threshold: 5000
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  threads:
+    virtual:
+      enabled: true
+
+server:
+  port: 8083
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
