@@ -1,0 +1,19 @@
+# Profil `local`: serwis na hoście, baza z deploy/compose:
+#   docker compose -f deploy/compose/docker-compose.yml up -d postgres
+spring:
+  # Sekrety z .env w katalogu głównym repo, tym samym, który compose podaje
+  # kontenerowi. Pierwsza ścieżka działa z katalogu modułu (spring-boot:run, IDE),
+  # druga z katalogu głównego. Zmienna środowiskowa wygrywa z wpisem z pliku.
+  config:
+    import:
+      - optional:file:../../.env[.properties]
+      - optional:file:.env[.properties]
+  datasource:
+    url: jdbc:postgresql://localhost:5433/reels
+    username: reels
+    password: reels
+  jpa:
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
