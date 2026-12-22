@@ -1,0 +1,76 @@
+package com.pgoogol.reels.ingest;
+
+import com.pgoogol.reels.domain.ingest.Shortcode;
+import com.pgoogol.reels.domain.ingest.SubmitResult;
+import com.pgoogol.reels.domain.model.ReelSource;
+import com.pgoogol.reels.domain.model.ReelStatus;
+import com.pgoogol.reels.reel.Reel;
+import com.pgoogol.reels.reel.ReelRepository;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Objects;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Jedyne wejście do kolejki, wspólne dla bota, REST, importu i rozszerzenia. */
+@Service
+@RequiredArgsConstructor
+public class ReelIngestService {
+
+    private final ReelRepository reelRepository;
+    private final Clock clock;
+
+    @Transactional
+    public SubmitResult submit(Shortcode shortcode, ReelSource source,
+                               @Nullable String collection, @Nullable Long chatId) {
+
+        Instant now = clock.instant();
+        UUID id = UUID.randomUUID();
+        int inserted = reelRepository.insertIfAbsent(id, shortcode.value(), shortcode.url(),
+            source.name(), collection, chatId, now);
+        if (inserted > 0) {
+
+            return queued(shortcode);
+        }
+        Reel reel = reelRepository.lockByShortcode(shortcode.value()).orElseThrow();
+        return switch (reel.getStatus()) {
+
+            case ANALYZED -> new SubmitResult.AlreadyAnalyzed();
+            case FAILED -> {
+
+                reel.requeue(source, collection, chatId, now);
+                yield flushAndQueue(shortcode);
+            }
+            case NEW, DOWNLOADING, DOWNLOADED, ANALYZING -> {
+
+                boolean promoted = reel.join(source, collection, chatId, now);
+                yield joined(reel, shortcode, promoted);
+            }
+        };
+    }
+
+    private SubmitResult joined(Reel reel, Shortcode shortcode, boolean promoted) {
+
+        if (promoted && Objects.equals(reel.getStatus(), ReelStatus.NEW)) {
+
+            return flushAndQueue(shortcode);
+        }
+        return new SubmitResult.InProgress();
+    }
+
+    /** Pozycję liczy natywne zapytanie, które nie widzi zmian czekających w Hibernate. */
+    private SubmitResult flushAndQueue(Shortcode shortcode) {
+
+        reelRepository.flush();
+        return queued(shortcode);
+    }
+
+    private SubmitResult queued(Shortcode shortcode) {
+
+        long position = reelRepository.positionInQueue(shortcode.value());
+        return new SubmitResult.Queued(position);
+    }
+}

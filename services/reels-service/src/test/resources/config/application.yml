@@ -1,0 +1,10 @@
+# Dokłada się do application.yml z aplikacji i wygrywa z nim.
+springdoc:
+  api-docs:
+    enabled: true
+
+reels:
+  scheduling:
+    enabled: false
+  security:
+    api-token: test-token-test-token-test-token

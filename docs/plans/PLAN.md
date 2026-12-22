@@ -272,3 +272,11 @@ Wariant AWS, Kafka, wielu użytkowników oraz przekazywanie przepisów do `kitch
 - Nieistniejąca rolka daje ten sam komunikat co blokada: „Instagram sent an empty media response". Etap 2 musi je rozróżniać po tym, czy zawodzą kolejne rolki, nie po treści.
 - yt-dlp działa przez SOCKS5 wystawione przez `tailscaled`. Samego exit node w domu jeszcze nie sprawdzaliśmy, tak samo jak pobierania z Oracle.
 - Flyway 12.11 ostrzega, że PostgreSQL 19 jest nowszy niż sprawdzona wersja 18. Start i walidacja działają.
+
+## Wyniki etapu 1 (22.12.2026)
+
+- Rolki dodane przez REST bez rozszerzenia mają źródło `API`. Dokument go nie przewidywał, a potrzebuje go konsola i widok webowy.
+- Kolejka przyjmuje krok (`WorkerStep.DOWNLOAD`, `ANALYSIS`), a nie parę stanów, więc nie da się pominąć kroku.
+- Polityka „5 min, 30 min, 2 h" oznacza pierwszą próbę i trzy ponowienia. Czwarta porażka daje FAILED.
+- Rolka bez odbiorcy przejmuje czat także wtedy, gdy już się przetwarza, więc wynik wróci do bota.
+- Do ustalenia w etapie 6: ponowny import tego samego ZIP-a wrzuci do kolejki wszystkie rolki w FAILED, także usunięte.

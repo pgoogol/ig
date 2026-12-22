@@ -1,0 +1,226 @@
+openapi: 3.1.0
+
+info:
+  title: reels API
+  version: 1.0.0
+  description: |
+    Przyjmuje linki do rolek z Instagrama i pokazuje stan ich przetwarzania.
+    Każde żądanie wymaga nagłówka `Authorization: Bearer <token>`.
+
+servers:
+  - url: http://localhost:8083
+    description: serwis uruchomiony lokalnie
+
+tags:
+  - name: reels
+    description: Rolki w kolejce i ich wyniki
+
+security:
+  - apiToken: []
+
+paths:
+
+  /reels/api/v1/reels:
+    post:
+      tags: [reels]
+      operationId: submitReels
+      summary: Dodaje rolki do kolejki
+      description: |
+        Każdy link dostaje osobny wynik, w tej samej kolejności co w żądaniu.
+        Zły link nie odrzuca pozostałych.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SubmitReelsRequest' }
+      responses:
+        '200':
+          description: Wynik dla każdego linku
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SubmitReelsResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    get:
+      tags: [reels]
+      operationId: listReels
+      summary: Lista rolek, od najnowszej
+      parameters:
+        - { name: type, in: query, schema: { $ref: '#/components/schemas/ContentType' } }
+        - { name: collection, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/ReelStatus' } }
+        - { name: source, in: query, schema: { $ref: '#/components/schemas/ReelSource' } }
+        - { name: page, in: query, schema: { type: integer, format: int32, minimum: 0, default: 0 } }
+        - { name: size, in: query, schema: { type: integer, format: int32, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200':
+          description: Strona listy
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PageReelSummaryResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /reels/api/v1/reels/{shortcode}:
+    get:
+      tags: [reels]
+      operationId: getReel
+      summary: Pełny stan jednej rolki
+      parameters:
+        - name: shortcode
+          in: path
+          required: true
+          description: Identyfikator z adresu rolki, np. `DehZj9wggt0`
+          schema: { type: string }
+      responses:
+        '200':
+          description: Rolka
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReelResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+components:
+
+  securitySchemes:
+    apiToken:
+      type: http
+      scheme: bearer
+
+  responses:
+    BadRequest:
+      description: Żądanie nie przeszło walidacji
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Unauthorized:
+      description: Brak tokenu albo zły token
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    NotFound:
+      description: Nie ma takiej rolki
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  schemas:
+
+    ReelStatus:
+      type: string
+      enum: [NEW, DOWNLOADING, DOWNLOADED, ANALYZING, ANALYZED, FAILED]
+
+    ReelSource:
+      type: string
+      description: |
+        `API` to rolki dodane przez REST bez rozszerzenia: z widoku webowego
+        albo z konsoli.
+      enum: [TELEGRAM, META_EXPORT, CHROME_EXT, API]
+
+    ContentType:
+      type: string
+      enum: [RECIPE, TIP, WORKOUT, OTHER]
+
+    SubmitReelsRequest:
+      type: object
+      required: [urls]
+      properties:
+        urls:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items: { type: string, maxLength: 2048 }
+        source:
+          type: string
+          enum: [CHROME_EXT, API]
+          default: API
+        collection:
+          type: string
+          maxLength: 200
+          description: Nazwa kolekcji z Instagrama, podpowiedź dla analizy
+
+    SubmitReelsResponse:
+      type: object
+      required: [queued, items]
+      properties:
+        queued:
+          type: integer
+          format: int32
+          description: Ile linków trafiło do kolejki
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/SubmitItemResponse' }
+
+    SubmitItemResponse:
+      type: object
+      required: [url, outcome]
+      properties:
+        url: { type: string, description: Link tak, jak przyszedł }
+        shortcode: { type: [string, 'null'] }
+        outcome:
+          type: string
+          enum: [QUEUED, IN_PROGRESS, ALREADY_ANALYZED, INVALID_LINK]
+        position:
+          type: [integer, 'null']
+          format: int64
+          description: Miejsce w kolejce, tylko dla `QUEUED`
+
+    ReelSummaryResponse:
+      type: object
+      required: [shortcode, url, source, status, createdAt]
+      properties:
+        shortcode: { type: string }
+        url: { type: string }
+        source: { $ref: '#/components/schemas/ReelSource' }
+        collection: { type: [string, 'null'] }
+        status: { $ref: '#/components/schemas/ReelStatus' }
+        contentType:
+          oneOf: [{ $ref: '#/components/schemas/ContentType' }, { type: 'null' }]
+        author: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+
+    PageReelSummaryResponse:
+      type: object
+      required: [content, page, size, totalElements, totalPages]
+      properties:
+        content:
+          type: array
+          items: { $ref: '#/components/schemas/ReelSummaryResponse' }
+        page: { type: integer, format: int32 }
+        size: { type: integer, format: int32 }
+        totalElements: { type: integer, format: int64 }
+        totalPages: { type: integer, format: int32 }
+
+    ReelResponse:
+      type: object
+      required: [shortcode, url, source, status, attempts, createdAt, updatedAt]
+      properties:
+        shortcode: { type: string }
+        url: { type: string }
+        source: { $ref: '#/components/schemas/ReelSource' }
+        collection: { type: [string, 'null'] }
+        status: { $ref: '#/components/schemas/ReelStatus' }
+        attempts:
+          type: integer
+          format: int32
+          description: Nieudane próby w bieżącym kroku
+        nextAttemptAt: { type: [string, 'null'], format: date-time }
+        lastError: { type: [string, 'null'] }
+        contentType:
+          oneOf: [{ $ref: '#/components/schemas/ContentType' }, { type: 'null' }]
+        author: { type: [string, 'null'] }
+        caption: { type: [string, 'null'] }
+        durationSeconds: { type: [integer, 'null'], format: int32 }
+        downloadedAt: { type: [string, 'null'], format: date-time }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    ErrorResponse:
+      type: object
+      required: [errorCode, message, timestamp]
+      properties:
+        errorCode: { type: string, examples: [REEL_NOT_FOUND] }
+        message: { type: string }
+        timestamp: { type: string, format: date-time }
+        traceId: { type: [string, 'null'] }

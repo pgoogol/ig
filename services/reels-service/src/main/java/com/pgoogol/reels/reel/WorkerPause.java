@@ -1,0 +1,53 @@
+package com.pgoogol.reels.reel;
+
+import com.pgoogol.reels.domain.model.WorkerStep;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import java.time.Instant;
+import java.util.Objects;
+
+/** Przerwa całego workera, np. po blokadzie Instagrama. Przeżywa restart. */
+@Entity
+@Table(name = "worker_pause")
+public class WorkerPause {
+
+    @Id
+    @Enumerated(EnumType.STRING)
+    private WorkerStep worker;
+
+    @Column(name = "paused_until", nullable = false)
+    private Instant pausedUntil;
+
+    @Column(nullable = false)
+    private String reason;
+
+    protected WorkerPause() {
+
+    }
+
+    public WorkerPause(WorkerStep worker, Instant pausedUntil, String reason) {
+
+        this.worker = Objects.requireNonNull(worker, "worker");
+        this.pausedUntil = Objects.requireNonNull(pausedUntil, "pausedUntil");
+        this.reason = Objects.requireNonNull(reason, "reason");
+    }
+
+    public WorkerStep getWorker() {
+
+        return worker;
+    }
+
+    public Instant getPausedUntil() {
+
+        return pausedUntil;
+    }
+
+    public String getReason() {
+
+        return reason;
+    }
+}
