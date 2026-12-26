@@ -42,8 +42,7 @@ paths:
       domain/
     api/                 ← REST controllers, request/response DTOs, mappers
     config/              ← every @Configuration class of the service
-    common/              ← shared within this service (e.g. rate limiting)
-    shared/exception/    ← the service's exception hierarchy
+    shared/<topic>/      ← used by every feature: exception, tracing, ratelimit
   ```
 
   `config/` gathers every `@Configuration` class, whatever domain it wires —
@@ -55,7 +54,7 @@ paths:
   in `enrichment/spotify/`): they describe what the domain needs, not how beans
   are wired.
 
-- Keep domain code in the module it belongs to. Do not scatter it into `common/`.
+- Keep domain code in the module it belongs to. Do not scatter it into `shared/`.
 - **A service never depends on another service.** The only dependencies allowed
   inside the reactor are modules from `libs/java/`. Needing another domain means
   an HTTP call or moving the code into `libs/`.

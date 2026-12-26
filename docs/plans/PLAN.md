@@ -53,7 +53,7 @@ services/reels-domain/    com.pgoogol.reels.domain   czysta Java
   model  ingest  render  retry  importer  port
 services/reels-service/   com.pgoogol.reels          Spring Boot
   reel  ingest  download  analysis  notification  telegram  security  config
-  api/<zasób>  common/<temat>  shared/exception
+  api/<zasób>  shared/<temat>
 apps/web/                 React, src/features/reels (etap 5)
 libs/ts/api-client/       typy z kontraktu (etap 5)
 deploy/compose/           środowisko lokalne
@@ -67,7 +67,7 @@ Porty w domenie: `VideoDownloader`, `ContentAnalyzer`, `ResultSender`. Wyniki kr
 **Do przeniesienia z archona** (`D:\projects\archon`):
 - `pom.xml`: wtyczki, Surefire i Failsafe po tagu `integration`, JaCoCo 80% dla `*Service`, Spotless, enforcer
 - `.github/workflows/ci.yml`: JDK 25, kontrola wersji w POM-ach, gitleaks
-- z `services/music-service`: `ApiCallGuard`, hierarchia `AppException`, `ErrorCodes`, `GlobalExceptionHandler`, `TestcontainersConfiguration`, `ArchitectureTest`, `OpenApiContractTest`, `Dockerfile`
+- z `services/music-service`: `ApiCallGuard`, `AppException`, `ErrorCodes`, `GlobalExceptionHandler`, `TestcontainersConfiguration`, `ArchitectureTest`, `OpenApiContractTest`, `Dockerfile`
 - z `apps/web`: `shell/`, `shared/`, `eslint.config.js`, `vite.config.ts`
 
 ## Etap 0: szkielet i próba yt-dlp
@@ -98,8 +98,9 @@ Porty w domenie: `VideoDownloader`, `ContentAnalyzer`, `ResultSender`. Wyniki kr
 2. `V1__schemat_bazowy.sql`:
    - tabela `reel` z kolumnami z dokumentu, a do tego `claimed_at`, `version`, `analysis_model` i `prompt_version`
    - indeks `(status, next_attempt_at)`, unikalny `shortcode`
+   - słownik `content_type` (`code`, `name`), do którego odwołuje się rolka. Nowy typ materiału to nowy wiersz
    - tabela `worker_pause` (`worker`, `paused_until`, `reason`), żeby przerwa po blokadzie przetrwała restart
-3. Domena: `ReelStatus`, `ReelSource`, `ContentType`, `RetryPolicy` (odstępy i liczba prób), `ShortcodeParser` dla `/reel/`, `/reels/`, `/p/`, `/tv/`, linków z nazwą użytkownika i z parametrami.
+3. Domena: `ReelStatus`, `ReelSource`, `RetryPolicy` (odstępy i liczba prób), `ShortcodeParser` dla `/reel/`, `/reels/`, `/p/`, `/tv/`, linków z nazwą użytkownika i z parametrami.
 4. Encja `Reel` i `ReelRepository` (JPA). Natywny SQL tylko dla `FOR UPDATE SKIP LOCKED` i `ON CONFLICT DO NOTHING`.
 5. `ReelQueue.claimNext(from, to)`: krótka transakcja, import na końcu, pomija wstrzymany worker.
 6. `StuckReelReleaser`: co minutę zwalnia rekordy starsze niż 10 minut w DOWNLOADING i ANALYZING, bez zwiększania prób.
@@ -150,10 +151,10 @@ Porty w domenie: `VideoDownloader`, `ContentAnalyzer`, `ResultSender`. Wyniki kr
 
 **Gałąź:** `etap-3-analiza`
 
-1. Domena: `AnalysisResult`, `Recipe`, `Ingredient`, `Tip`, `Workout` według schematu z dokumentu. Dla typu OTHER Gemini podaje też `suggestedType`, czyli krótką nazwę rodzaju materiału. Po 10–20 rolkach w etapie 4 i po imporcie w etapie 6 zobaczymy, jakie nazwy się powtarzają, i na tej podstawie dodamy typy.
+1. Domena: `AnalysisResult`, `Recipe`, `Ingredient`, `Tip`, `Workout` według schematu z dokumentu. Dla typu OTHER Gemini podaje też `suggestedType`, czyli krótką nazwę rodzaju materiału. Po 10–20 rolkach w etapie 4 i po imporcie w etapie 6 zobaczymy, jakie nazwy się powtarzają, i dopiszemy je do słownika. Własną klasę ma tylko typ z własnymi polami.
 2. Port `ContentAnalyzer` zwraca `AnalysisOutcome`: `Analyzed`, `InvalidResponse`, `Transient` albo `DailyLimitReached`.
 3. `GeminiAnalyzer` na SDK `google-genai`: wysyła plik przez Files API, czeka na gotowość, prosi o JSON według schematu, sprawdza odpowiedź i usuwa plik także po błędzie. Całość w 5 minut.
-4. Prompt w `resources/llm/reel-analysis/v1/`, wersja w konfiguracji. Opis rolki trafia do promptu jako dane, nie instrukcje.
+4. Prompt w `resources/llm/reel-analysis/v1/`, wersja w konfiguracji. Listę dozwolonych typów bierze ze słownika `content_type`. Opis rolki trafia do promptu jako dane, nie instrukcje.
 5. `AnalysisWorker` na osobnym harmonogramie. 429 i 5xx: po 1 min, 10 min i 1 h. Zły JSON: jedno ponowienie. Dzienny limit wstrzymuje cały worker do północy czasu pacyficznego, żeby kolejne rolki nie traciły prób.
 6. `RecipeFormatter` i wspólny formatter dla reszty. Endpoint `GET /reels/api/v1/reels/{shortcode}/markdown`.
 
@@ -182,7 +183,7 @@ Porty w domenie: `VideoDownloader`, `ContentAnalyzer`, `ResultSender`. Wyniki kr
 
 1. Backend:
    - `V2__wyszukiwanie.sql`: kolumna `search_text` bez wielkich liter i polskich znaków, więc „zurek" znajdzie „żurek". Zawiera tytuł, składniki, tagi, opis i autora
-   - parametr `q` na liście, `GET …/{shortcode}/video` z przewijaniem (Range), `POST …/{shortcode}/retry`, `GET /reels/api/v1/queue`
+   - parametr `q` na liście, `GET …/{shortcode}/video` z przewijaniem (Range), `POST …/{shortcode}/retry`, `GET /reels/api/v1/queue`, `GET /reels/api/v1/content-types` z nazwami do filtra
    - logowanie jednym hasłem: skrót BCrypt w zmiennej środowiskowej, sesja, CSRF, blokada po serii błędnych prób. Token Bearer zostaje dla rozszerzenia
 2. Front, `apps/web/src/features/reels`: typy z kontraktu, TanStack Query, `react-hook-form` z `zod`.
 
@@ -220,7 +221,7 @@ Porty w domenie: `VideoDownloader`, `ContentAnalyzer`, `ResultSender`. Wyniki kr
 
 1. `release.yml`: po merge do `main` buduje obrazy arm64 aplikacji i frontu i wysyła je do GitHub Container Registry.
 2. `deploy/oracle/compose.yaml`: aplikacja, PostgreSQL, Caddy, opcjonalnie Tailscale, limity pamięci, restart po awarii.
-3. Caddy z HTTPS i Let's Encrypt. Publiczny jest tylko front i `/reels/api/v1`, a baza i Actuator zostają w sieci kontenerów.
+3. Caddy z HTTPS i Let's Encrypt. Po HTTP nie odpowiada nic poza przekierowaniem, bo token w nagłówku byłby widoczny po drodze. Publiczny jest tylko front i `/reels/api/v1`, a baza i Actuator zostają w sieci kontenerów.
 4. Przeniesienie danych z domu: zatrzymuję aplikację lokalną, przenoszę zrzut bazy i katalog `/data/reels`, porównuję liczbę rekordów i plików. Dwie kopie bota nie mogą działać naraz, bo Telegram odrzuca drugie połączenie.
 5. Codzienny `pg_dump`, 14 kopii na dysku i kopia poza serwerem w Object Storage.
 6. `deploy/oracle/URUCHAMIANIE.md`: instalacja, aktualizacja, powrót do poprzedniej wersji, odtworzenie bazy.
@@ -236,7 +237,7 @@ Porty w domenie: `VideoDownloader`, `ContentAnalyzer`, `ResultSender`. Wyniki kr
 1. TypeScript, Manifest V3, uprawnienia tylko do Instagrama i adresu twojego serwera.
 2. Przycisk „Wyślij" na stronie rolki.
 3. Przycisk „Synchronizuj" na stronie zapisanych: przewija listę, zbiera linki z nazwą kolekcji i wysyła paczkami.
-4. Opcje: adres serwera i token. Żądania wysyła service worker.
+4. Opcje: adres serwera i token. Żądania wysyła service worker. Rozszerzenie dostaje osobny token, żeby dało się go unieważnić bez wymiany głównego.
 
 **Testy:** zbieranie linków na zapisanych fragmentach HTML, wysyłka paczek, zły token.
 
@@ -281,3 +282,5 @@ Wariant AWS, Kafka, wielu użytkowników oraz przekazywanie przepisów do `kitch
 - Polityka „5 min, 30 min, 2 h" oznacza pierwszą próbę i trzy ponowienia. Czwarta porażka daje FAILED.
 - Rolka bez odbiorcy przejmuje czat także wtedy, gdy już się przetwarza, więc wynik wróci do bota.
 - Do ustalenia w etapie 6: ponowny import tego samego ZIP-a wrzuci do kolejki wszystkie rolki w FAILED, także usunięte.
+- Typ materiału jest kodem ze słownika w bazie, a nie enumem. Nowy typ nie wymaga zmiany w kodzie ani w kontrakcie.
+- Zostajemy przy tokenie Bearer: jest jeden użytkownik, więc OAuth2 wymagałby serwera tożsamości bez żadnej korzyści. Token zna tylko konsola i rozszerzenie. Przeglądarka w etapie 5 dostanie sesję w ciasteczku `HttpOnly`.

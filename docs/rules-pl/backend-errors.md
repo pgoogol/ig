@@ -6,20 +6,18 @@ paths:
 
 # Obsługa błędów i logowanie
 
-## Hierarchia wyjątków
+## Jedna klasa wyjątku
 
-Trzymaj typowaną hierarchię wyjątków na domenę:
+Twórz jak najmniej własnych klas wyjątków. Serwis ma dokładnie jedną,
+`AppException`, która niesie status HTTP, `errorCode` i komunikat:
 
-```
-AppException (abstract, RuntimeException)
-  ├── NotFoundException          → 404
-  ├── ValidationException        → 400
-  ├── ConflictException          → 409
-  ├── UnauthorizedException      → 401
-  ├── ForbiddenException         → 403
-  └── ExternalServiceException   → 502
+```java
+throw new AppException(HttpStatus.NOT_FOUND, ErrorCodes.TRACK_NOT_FOUND, message);
 ```
 
+- Zanim ją rzucisz, sprawdź, czy framework nie ma już wyjątku na ten przypadek.
+  `AuthenticationException` ze Spring Security załatwia `401`, a Bean Validation `400`.
+- Spodziewany wynik kroku to wartość typu `sealed`, a nie wyjątek.
 - Każdy wyjątek niesie pole `errorCode` czytelne maszynowo (`TRACK_NOT_FOUND`),
   nie sam komunikat tekstowy.
 - **Same kody trzymaj w jednej klasie `ErrorCodes` na serwis**, nigdy jako literał
@@ -32,9 +30,8 @@ AppException (abstract, RuntimeException)
   i szczegółowością, a zmiana brzmienia oznacza przeszukiwanie całego modułu.
   `errorCode` zostaje przy rzuceniu — to on jest kontraktem dla klienta, treść
   jest tylko dla człowieka.
-- Nie dokładaj typów wyjątków ponad hierarchię powyżej. Nowy typ opłaca się
-  wyłącznie wtedy, gdy handler ma go mapować na inny kod HTTP — w przeciwnym
-  razie `errorCode` już mówi klientowi, co się stało.
+- Nie dokładaj drugiej klasy wyjątku. Status jest polem, a `errorCode` już mówi
+  klientowi, co się stało.
 
 ## Globalny handler wyjątków
 
@@ -45,11 +42,11 @@ AppException (abstract, RuntimeException)
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    @ExceptionHandler(NotFoundException.class)
-    @ResponseStatus(HttpStatus.NOT_FOUND)
-    public ErrorResponse handleNotFound(NotFoundException ex) {
-        log.warn("Resource not found: {}", ex.getErrorCode());
-        return ErrorResponse.of(ex.getErrorCode(), ex.getMessage());
+    @ExceptionHandler(AppException.class)
+    public ResponseEntity<ErrorResponse> handleApp(AppException ex) {
+        log.warn("Request rejected: {}", ex.getErrorCode());
+        ErrorResponse rejected = ErrorResponse.of(ex.getErrorCode(), ex.getMessage());
+        return ResponseEntity.status(ex.getStatus()).body(rejected);
     }
 }
 ```
