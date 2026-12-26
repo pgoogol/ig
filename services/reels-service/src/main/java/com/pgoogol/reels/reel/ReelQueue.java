@@ -1,9 +1,12 @@
 package com.pgoogol.reels.reel;
 
+import com.pgoogol.reels.domain.model.ReelSource;
 import com.pgoogol.reels.domain.model.ReelStatus;
 import com.pgoogol.reels.domain.model.WorkerStep;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.util.Objects;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -33,9 +36,24 @@ public class ReelQueue {
             return Optional.empty();
         }
         ReelStatus waiting = step.waiting();
-        Optional<Reel> next = reelRepository.lockNextWaiting(waiting.name(), now);
+        boolean withBacklog = isBacklogAllowed(step, now);
+        Optional<Reel> next = reelRepository.lockNextWaiting(waiting.name(), withBacklog, now);
         next.ifPresent(reel -> reel.claim(step, now));
         return next;
+    }
+
+    /** Limit chroni łącze przed blokadą, więc analizy już pobranych rolek nie dotyczy. */
+    private boolean isBacklogAllowed(WorkerStep step, Instant now) {
+
+        boolean usesInstagram = Objects.equals(step, WorkerStep.DOWNLOAD);
+        if (!usesInstagram) {
+
+            return true;
+        }
+        Instant dayAgo = now.minus(Duration.ofDays(1));
+        long started = reelRepository.countBySourceAndDownloadStartedAtAfter(
+            ReelSource.META_EXPORT, dayAgo);
+        return started < properties.dailyImportLimit();
     }
 
     /**

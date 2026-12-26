@@ -26,6 +26,7 @@ public final class ReelRow {
     private Long chatId;
     private String collection;
     private String contentType;
+    private Instant downloadStartedAt;
 
     private ReelRow(String shortcode) {
 
@@ -91,6 +92,12 @@ public final class ReelRow {
         return this;
     }
 
+    public ReelRow downloadStartedAt(Instant value) {
+
+        downloadStartedAt = value;
+        return this;
+    }
+
     public void insert(JdbcClient jdbcClient) {
 
         Instant now = Instant.now();
@@ -99,10 +106,10 @@ public final class ReelRow {
         jdbcClient.sql("""
                 insert into reel (id, shortcode, url, source, status, attempts, next_attempt_at,
                                   claimed_at, chat_id, collection, content_type, last_error,
-                                  created_at, updated_at)
+                                  download_started_at, created_at, updated_at)
                 values (:id, :shortcode, :url, :source, :status, :attempts, :nextAttemptAt,
                         :claimedAt, :chatId, :collection, :contentType, :lastError,
-                        :created, :created)
+                        :downloadStartedAt, :created, :created)
                 """)
             .param("id", UUID.randomUUID())
             .param("shortcode", shortcode)
@@ -115,6 +122,7 @@ public final class ReelRow {
             .param("chatId", chatId, Types.BIGINT)
             .param("collection", collection, Types.VARCHAR)
             .param("contentType", contentType, Types.VARCHAR)
+            .param("downloadStartedAt", timestamp(downloadStartedAt), Types.TIMESTAMP)
             .param("lastError", lastError(), Types.VARCHAR)
             .param("created", created)
             .update();

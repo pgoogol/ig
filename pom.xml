@@ -33,9 +33,9 @@
 
     <!-- ==== wersje zależności ==== -->
     <spring-boot.version>4.2.1</spring-boot.version>
-    <springdoc.version>3.3.0</springdoc.version>
+    <springdoc.version>3.3.1</springdoc.version>
     <archunit.version>1.5.1</archunit.version>
-    <mapstruct.version>1.6.3</mapstruct.version>
+    <mapstruct.version>1.7.0</mapstruct.version>
     <lombok.version>1.18.48</lombok.version>
 
     <!-- ==== wersje wtyczek ==== -->

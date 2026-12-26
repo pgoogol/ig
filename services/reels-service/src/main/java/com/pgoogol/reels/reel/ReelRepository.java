@@ -37,15 +37,20 @@ public interface ReelRepository extends JpaRepository<Reel, UUID> {
     /**
      * Wiersze zablokowane przez innego workera są pomijane, a zaległe z importu
      * czekają, aż skończą się pozostałe.
+     *
+     * @param withBacklog czy wolno wziąć rolkę z importu
      */
     @Query(nativeQuery = true, value = """
         select * from reel
         where status = :status and (next_attempt_at is null or next_attempt_at <= :now)
+          and (:withBacklog or source <> 'META_EXPORT')
         order by (source = 'META_EXPORT'), created_at, id
         limit 1
         for update skip locked
         """)
-    Optional<Reel> lockNextWaiting(String status, Instant now);
+    Optional<Reel> lockNextWaiting(String status, boolean withBacklog, Instant now);
+
+    long countBySourceAndDownloadStartedAtAfter(ReelSource source, Instant since);
 
     /** Kolejność musi być taka sama jak w {@link #lockNextWaiting}. */
     @Query(nativeQuery = true, value = """

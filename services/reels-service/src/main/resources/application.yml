@@ -50,3 +50,17 @@ reels:
     # nad którą ktoś jeszcze pracuje
     stuck-after: 10m
     release-interval: 1m
+    # 300 zaległych rolek przejdzie w około tydzień, a Instagram nie zobaczy zrywu
+    daily-import-limit: 50
+  download:
+    # false zostawia rolki w kolejce i nie łączy się z Instagramem
+    enabled: ${REELS_DOWNLOAD_ENABLED:true}
+    min-gap: 60s
+    max-jitter: 60s
+    poll-interval: 5s
+  ytdlp:
+    directory: /data/reels
+    timeout: 180s
+    max-file-size: 300M
+    proxy: ${REELS_YTDLP_PROXY:}
+    cookies-file: ${REELS_YTDLP_COOKIES:}

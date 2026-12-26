@@ -41,7 +41,7 @@ trap 'rm -rf "$work"' EXIT INT TERM
 total=0
 passed=0
 
-# Ten sam zestaw opcji ma później DownloadWorker, żeby próba mówiła o aplikacji.
+# Ten sam zestaw opcji ma YtDlpCommandFactory, żeby próba mówiła o aplikacji.
 #
 # Format: najpierw gotowy plik z dźwiękiem (`b`), bo Instagram daje w nim H.264,
 # które odtworzy każdy telefon. Osobne ścieżki obrazu i dźwięku (`bv*+ba`) mają
