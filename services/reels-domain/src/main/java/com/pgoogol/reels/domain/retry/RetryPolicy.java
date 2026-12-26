@@ -37,7 +37,8 @@ public record RetryPolicy(List<Duration> delays) {
 
             throw new IllegalArgumentException("Liczba nieudanych prób zaczyna się od 1");
         }
-        if (failedAttempts > delays.size()) {
+        boolean exhausted = failedAttempts > delays.size();
+        if (exhausted) {
 
             return Optional.empty();
         }

@@ -1,5 +1,6 @@
 package com.pgoogol.reels;
 
+import static com.pgoogol.reels.api.ApiRequests.authorized;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -7,7 +8,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpHeaders;
 import org.springframework.test.web.servlet.MockMvc;
 
 @IntegrationTest
@@ -32,8 +32,7 @@ class ReelsApplicationTest {
     void actuator_whenEndpointIsNotExposed_returnsNotFound() throws Exception {
 
         // when / then
-        mockMvc.perform(get("/actuator/env")
-                .header(HttpHeaders.AUTHORIZATION, IntegrationTest.BEARER))
+        mockMvc.perform(authorized(get("/actuator/env")))
             .andExpect(status().isNotFound());
     }
 }

@@ -1,5 +1,6 @@
 package com.pgoogol.reels.api;
 
+import static com.pgoogol.reels.api.ApiRequests.authorized;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
@@ -17,7 +18,6 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpHeaders;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -79,9 +79,7 @@ class OpenApiContractTest {
     /** JSON jest poprawnym YAML-em, więc oba dokumenty czyta ten sam parser. */
     private Map<String, Object> generatedSpec() throws Exception {
 
-        MvcResult result = mockMvc.perform(get("/v3/api-docs")
-                .header(HttpHeaders.AUTHORIZATION, IntegrationTest.BEARER))
-            .andReturn();
+        MvcResult result = mockMvc.perform(authorized(get("/v3/api-docs"))).andReturn();
         MockHttpServletResponse response = result.getResponse();
         String json = response.getContentAsString(StandardCharsets.UTF_8);
         return new Yaml().load(json);

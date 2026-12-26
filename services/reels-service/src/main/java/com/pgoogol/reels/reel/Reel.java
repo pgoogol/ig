@@ -1,6 +1,5 @@
 package com.pgoogol.reels.reel;
 
-import com.pgoogol.reels.domain.model.ContentType;
 import com.pgoogol.reels.domain.model.ReelSource;
 import com.pgoogol.reels.domain.model.ReelStatus;
 import com.pgoogol.reels.domain.model.WorkerStep;
@@ -70,9 +69,8 @@ public class Reel {
     @Column(name = "downloaded_at")
     private Instant downloadedAt;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "content_type")
-    private ContentType contentType;
+    private String contentType;
 
     @Column(name = "chat_id")
     private Long chatId;
@@ -92,7 +90,8 @@ public class Reel {
 
     void claim(WorkerStep step, Instant now) {
 
-        if (!Objects.equals(status, step.waiting())) {
+        boolean waiting = Objects.equals(status, step.waiting());
+        if (!waiting) {
 
             throw new IllegalStateException("Rolka %s ma stan %s, a krok %s bierze %s"
                 .formatted(shortcode, status, step, step.waiting()));
@@ -218,7 +217,7 @@ public class Reel {
         return downloadedAt;
     }
 
-    public @Nullable ContentType getContentType() {
+    public @Nullable String getContentType() {
 
         return contentType;
     }

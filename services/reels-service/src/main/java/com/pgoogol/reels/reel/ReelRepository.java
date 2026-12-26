@@ -1,6 +1,5 @@
 package com.pgoogol.reels.reel;
 
-import com.pgoogol.reels.domain.model.ContentType;
 import com.pgoogol.reels.domain.model.ReelSource;
 import com.pgoogol.reels.domain.model.ReelStatus;
 import jakarta.persistence.LockModeType;
@@ -75,7 +74,7 @@ public interface ReelRepository extends JpaRepository<Reel, UUID> {
           and (:status is null or r.status = :status)
           and (:source is null or r.source = :source)
         """)
-    Page<Reel> search(@Nullable ContentType type, @Nullable String collection,
+    Page<Reel> search(@Nullable String type, @Nullable String collection,
                       @Nullable ReelStatus status, @Nullable ReelSource source,
                       Pageable pageable);
 }

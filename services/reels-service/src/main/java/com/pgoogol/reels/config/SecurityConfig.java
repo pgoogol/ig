@@ -2,9 +2,6 @@ package com.pgoogol.reels.config;
 
 import com.pgoogol.reels.security.ApiSecurityProperties;
 import com.pgoogol.reels.security.ApiTokenFilter;
-import com.pgoogol.reels.shared.exception.ErrorCodes;
-import com.pgoogol.reels.shared.exception.ExceptionMessageConstants;
-import com.pgoogol.reels.shared.exception.UnauthorizedException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
@@ -60,10 +57,8 @@ public class SecurityConfig {
 
         return (request, response, cause) -> {
 
-            UnauthorizedException unauthorized = new UnauthorizedException(
-                ErrorCodes.UNAUTHORIZED, ExceptionMessageConstants.UNAUTHORIZED);
             response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
-            resolver.resolveException(request, response, null, unauthorized);
+            resolver.resolveException(request, response, null, cause);
         };
     }
 }

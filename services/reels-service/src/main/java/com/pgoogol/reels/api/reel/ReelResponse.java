@@ -1,6 +1,5 @@
 package com.pgoogol.reels.api.reel;
 
-import com.pgoogol.reels.domain.model.ContentType;
 import com.pgoogol.reels.domain.model.ReelSource;
 import com.pgoogol.reels.domain.model.ReelStatus;
 import java.time.Instant;
@@ -15,7 +14,7 @@ public record ReelResponse(
     int attempts,
     @Nullable Instant nextAttemptAt,
     @Nullable String lastError,
-    @Nullable ContentType contentType,
+    @Nullable String contentType,
     @Nullable String author,
     @Nullable String caption,
     @Nullable Integer durationSeconds,

@@ -24,5 +24,4 @@ import org.springframework.test.context.jdbc.Sql;
 @Sql(statements = "truncate table reel, worker_pause")
 public @interface IntegrationTest {
 
-    String BEARER = "Bearer test-token-test-token-test-token";
 }

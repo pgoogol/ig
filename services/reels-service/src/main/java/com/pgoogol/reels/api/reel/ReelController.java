@@ -1,7 +1,6 @@
 package com.pgoogol.reels.api.reel;
 
 import com.pgoogol.reels.api.PageResponse;
-import com.pgoogol.reels.domain.model.ContentType;
 import com.pgoogol.reels.domain.model.ReelSource;
 import com.pgoogol.reels.domain.model.ReelStatus;
 import com.pgoogol.reels.ingest.LinkSubmission;
@@ -43,7 +42,7 @@ public class ReelController {
 
     @GetMapping
     public PageResponse<ReelSummaryResponse> list(
-        @RequestParam(required = false) ContentType type,
+        @RequestParam(required = false) String type,
         @RequestParam(required = false) String collection,
         @RequestParam(required = false) ReelStatus status,
         @RequestParam(required = false) ReelSource source,

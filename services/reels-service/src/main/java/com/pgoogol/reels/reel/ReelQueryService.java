@@ -1,16 +1,16 @@
 package com.pgoogol.reels.reel;
 
-import com.pgoogol.reels.domain.model.ContentType;
 import com.pgoogol.reels.domain.model.ReelSource;
 import com.pgoogol.reels.domain.model.ReelStatus;
+import com.pgoogol.reels.shared.exception.AppException;
 import com.pgoogol.reels.shared.exception.ErrorCodes;
 import com.pgoogol.reels.shared.exception.ExceptionMessageConstants;
-import com.pgoogol.reels.shared.exception.NotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,7 +23,7 @@ public class ReelQueryService {
     private final ReelRepository reelRepository;
 
     @Transactional(readOnly = true)
-    public Page<Reel> search(@Nullable ContentType type, @Nullable String collection,
+    public Page<Reel> search(@Nullable String type, @Nullable String collection,
                              @Nullable ReelStatus status, @Nullable ReelSource source,
                              int page, int size) {
 
@@ -35,7 +35,12 @@ public class ReelQueryService {
     public Reel getByShortcode(String shortcode) {
 
         return reelRepository.findByShortcode(shortcode)
-            .orElseThrow(() -> new NotFoundException(ErrorCodes.REEL_NOT_FOUND,
-                ExceptionMessageConstants.REEL_NOT_FOUND.formatted(shortcode)));
+            .orElseThrow(() -> reelNotFound(shortcode));
+    }
+
+    private static AppException reelNotFound(String shortcode) {
+
+        String message = ExceptionMessageConstants.REEL_NOT_FOUND.formatted(shortcode);
+        return new AppException(HttpStatus.NOT_FOUND, ErrorCodes.REEL_NOT_FOUND, message);
     }
 }

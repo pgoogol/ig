@@ -1,9 +1,14 @@
 package com.pgoogol.reels;
 
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideOutsideOfPackage;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields;
 
+import com.pgoogol.reels.shared.exception.AppException;
+import com.tngtech.archunit.base.DescribedPredicate;
+import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
@@ -25,6 +30,7 @@ class ArchitectureTest {
 
     private static final String BASE = "com.pgoogol.reels";
     private static final String DOMAIN = BASE + ".domain..";
+    private static final String SHARED = BASE + ".shared..";
 
     private static JavaClasses classesUnderTest;
 
@@ -117,9 +123,39 @@ class ArchitectureTest {
         // given
         ArchRule rule = classes()
             .that().areAnnotatedWith(RestControllerAdvice.class)
-            .or().areAssignableTo(Exception.class)
+            .or().areAssignableTo(Throwable.class)
             .should().resideInAPackage(BASE + ".shared.exception..")
             .because("wyjątki, ich kody i zamiana na odpowiedź to jeden temat");
+
+        // when / then
+        rule.check(classesUnderTest);
+    }
+
+    @Test
+    @DisplayName("serwis ma jeden własny wyjątek")
+    void appException_isTheOnlyCustomException() {
+
+        // given
+        ArchRule rule = classes()
+            .that().areAssignableTo(Throwable.class)
+            .should().haveFullyQualifiedName(AppException.class.getName())
+            .because("przypadki rozróżnia errorCode, a wyniki kroków to typy sealed");
+
+        // when / then
+        rule.check(classesUnderTest);
+    }
+
+    @Test
+    @DisplayName("shared nie zna żadnej funkcji serwisu")
+    void shared_dependsOnNoFeaturePackage() {
+
+        // given
+        DescribedPredicate<JavaClass> outsideShared = resideInAPackage(BASE + "..")
+            .and(resideOutsideOfPackage(SHARED));
+        ArchRule rule = noClasses()
+            .that().resideInAPackage(SHARED)
+            .should().dependOnClassesThat(outsideShared)
+            .because("z shared korzystają wszyscy, więc zależność w drugą stronę robi pętlę");
 
         // when / then
         rule.check(classesUnderTest);

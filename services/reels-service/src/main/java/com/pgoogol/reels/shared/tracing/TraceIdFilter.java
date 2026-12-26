@@ -1,4 +1,4 @@
-package com.pgoogol.reels.common.tracing;
+package com.pgoogol.reels.shared.tracing;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;

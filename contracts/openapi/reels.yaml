@@ -46,7 +46,10 @@ paths:
       operationId: listReels
       summary: Lista rolek, od najnowszej
       parameters:
-        - { name: type, in: query, schema: { $ref: '#/components/schemas/ContentType' } }
+        - name: type
+          in: query
+          description: Kod ze słownika typów materiałów, np. `RECIPE`. Nieznany kod daje pustą listę.
+          schema: { type: string }
         - { name: collection, in: query, schema: { type: string } }
         - { name: status, in: query, schema: { $ref: '#/components/schemas/ReelStatus' } }
         - { name: source, in: query, schema: { $ref: '#/components/schemas/ReelSource' } }
@@ -133,12 +136,6 @@ components:
         albo z konsoli.
       enum: [TELEGRAM, META_EXPORT, CHROME_EXT, API]
 
-    ContentType:
-      type: string
-      description: |
-        Lista może się wydłużyć. Klient ma traktować nieznaną wartość jak `OTHER`.
-      enum: [RECIPE, TIP, WORKOUT, OTHER]
-
     SubmitReelsRequest:
       type: object
       required: [urls]
@@ -193,7 +190,9 @@ components:
         collection: { type: [string, 'null'] }
         status: { $ref: '#/components/schemas/ReelStatus' }
         contentType:
-          oneOf: [{ $ref: '#/components/schemas/ContentType' }, { type: 'null' }]
+          type: [string, 'null']
+          description: Kod ze słownika typów materiałów. Typów będzie przybywać.
+          examples: [RECIPE]
         author: { type: [string, 'null'] }
         createdAt: { type: string, format: date-time }
 
@@ -225,7 +224,9 @@ components:
         nextAttemptAt: { type: [string, 'null'], format: date-time }
         lastError: { type: [string, 'null'] }
         contentType:
-          oneOf: [{ $ref: '#/components/schemas/ContentType' }, { type: 'null' }]
+          type: [string, 'null']
+          description: Kod ze słownika typów materiałów. Typów będzie przybywać.
+          examples: [RECIPE]
         author: { type: [string, 'null'] }
         caption: { type: [string, 'null'] }
         durationSeconds: { type: [integer, 'null'], format: int32 }

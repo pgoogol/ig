@@ -9,6 +9,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.method.ParameterValidationResult;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -22,20 +23,20 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    @ExceptionHandler(NotFoundException.class)
-    @ResponseStatus(HttpStatus.NOT_FOUND)
-    public ErrorResponse handleNotFound(NotFoundException ex) {
+    @ExceptionHandler(AppException.class)
+    public ResponseEntity<ErrorResponse> handleApp(AppException ex) {
 
-        log.warn("Nie znaleziono zasobu: {}", ex.getErrorCode());
-        return ErrorResponse.of(ex.getErrorCode(), ex.getMessage());
+        log.warn("Serwis odrzucił żądanie: {}", ex.getErrorCode());
+        ErrorResponse rejected = ErrorResponse.of(ex.getErrorCode(), ex.getMessage());
+        return ResponseEntity.status(ex.getStatus()).body(rejected);
     }
 
-    @ExceptionHandler(UnauthorizedException.class)
+    @ExceptionHandler(AuthenticationException.class)
     @ResponseStatus(HttpStatus.UNAUTHORIZED)
-    public ErrorResponse handleUnauthorized(UnauthorizedException ex) {
+    public ErrorResponse handleUnauthenticated(AuthenticationException ex) {
 
         log.warn("Odrzucono żądanie bez poprawnego tokenu");
-        return ErrorResponse.of(ex.getErrorCode(), ex.getMessage());
+        return ErrorResponse.of(ErrorCodes.UNAUTHORIZED, ExceptionMessageConstants.UNAUTHORIZED);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
