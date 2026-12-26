@@ -46,7 +46,7 @@ paths:
 | Stała | UPPER_SNAKE_CASE | `MAX_RETRY_COUNT` |
 | Pakiet | lowercase, liczba pojedyncza | `com.pgoogol.music.catalog` |
 | DTO | sufiks `Request` / `Response` | `IngestFileRequest`, `TrackResponse` |
-| Wyjątek | sufiks `Exception` | `TrackNotFoundException` |
+| Wyjątek | sufiks `Exception` | `AppException` |
 | Klasa konfiguracji | sufiks `Config` | `EnrichmentJobConfig` |
 | Encja | goły rzeczownik, bez sufiksu | `TrackCatalog`, `Playlist` |
 
@@ -108,7 +108,7 @@ JsonNode report = objectMapper.readTree(body);
   return mapper.toResponses(accounts);
   ```
 - Preferuj `List.of()`, `Map.of()`, `Set.of()` dla kolekcji niemodyfikowalnych.
-- Oznaczaj `@NonNull` / `@Nullable` (`org.springframework.lang`) na parametrach
+- Oznaczaj `@NonNull` / `@Nullable` (`org.jspecify.annotations`) na parametrach
   i typach zwracanych metod publicznych.
 
 ## Pętle i łańcuchy wywołań
@@ -237,7 +237,7 @@ boolean maRole = CollectionUtils.containsAny(role, dozwolone);
 - Izoluj każdego klienta w dedykowanej klasie (`SpotifyClient`, `DeezerClient`).
   Nigdy nie wołaj obcego API bezpośrednio z serwisu domenowego.
 - Każdy klient ma limiter i retry z backoffem — bierz je ze wspólnego
-  `common/ratelimit`, nie pisz własnych za każdym razem.
+  `shared/ratelimit`, nie pisz własnych za każdym razem.
 - Egzekwuj limity narzucone przez dostawcę twardo w kodzie klienta, nie licz
   na konfigurację. MusicBrainz: 1 req/s, bez wyjątków — retry też podlega limitowi.
 - Ustawiaj nagłówek `User-Agent` z kontaktem tam, gdzie dostawca tego wymaga.

@@ -11,6 +11,8 @@ paths:
 - `services/reels-domain` is plain Java: models, parsing, formatting, retry policy
   and ports. No Spring, no Jackson, no SDK of any provider on its classpath.
 - `services/reels-service` is the Spring Boot application and holds every adapter.
+- A domain class cannot carry `@Component`, because Spring is not on its classpath.
+  To make it a bean, add it to `@Import` in `DomainConfig`.
 
 ## Outside world only through ports
 
@@ -24,6 +26,46 @@ paths:
 - Only the `download` package may start an external process.
 - Tests never reach Instagram, Gemini or Telegram. Use fakes, WireMock or a stub
   script that pretends to be yt-dlp.
+
+## Packages of reels-service
+
+| Package | Contents |
+|---|---|
+| `api/<resource>` | controller, mapper and DTOs of one resource, e.g. `api/reel` |
+| `api` | only what every resource shares, e.g. `PageResponse` |
+| `shared/exception` | `AppException`, error codes, `GlobalExceptionHandler`, `ErrorResponse` |
+| `shared/tracing` | request identifier for logs and error responses |
+| `security` | authentication filters and their properties |
+| `config` | `@Configuration` classes and nothing else |
+
+There is no `common` next to `shared`: two names for the same thing leave every new
+class with a coin toss. `shared` depends on no other package of the service.
+
+## Code style from reviews
+
+- **No compound condition, stream or long call inside `if`.** Give it a name first,
+  as a variable or a method: `if (tooShort)`, `if (paused)`.
+- **Never nest a stream in a stream.** Move the inner one to a method that says what
+  it produces.
+- **No comment that repeats the name of what it describes.** Write one only for what
+  the code cannot say: a reason, a limit, a trap.
+- In the API contract every error response has its own example with the code it
+  really returns.
+
+## Adding a content type
+
+Types live in the `content_type` table. In Java and in the contract a type is a plain
+string holding a code from that table, never an enum. A new type is a new row in a
+Flyway migration. Write code for it only when it has fields of its own, as a recipe
+does; every other type uses the common result and the common formatter.
+
+## Which tests need the database
+
+| What you check | Test |
+|---|---|
+| token, validation, error format | `@WebMvcTest`, no Docker |
+| pure logic | plain unit test, no Spring |
+| SQL, locks, constraints, transactions, the whole path through REST | `@IntegrationTest` |
 
 ## Running yt-dlp
 
@@ -39,5 +81,8 @@ paths:
 |---|---|
 | no Spring, Jackson or SDK in the domain | `bannedDependencies` in `reels-domain`, `ArchitectureTest` |
 | SDKs and processes only in their adapter | `ArchitectureTest` |
+| content of `config`, `shared` and `shared/exception` | `ArchitectureTest` |
+| one exception class | `ArchitectureTest` |
+| content type only from the dictionary | foreign key in `reel` |
 | pinned yt-dlp | `pip --require-hashes` in the image build |
 | no cookies, videos or exports | `.gitignore` |

@@ -13,6 +13,7 @@ to jedna gałąź i jeden PR.
 |---|---|
 | `services/reels-domain/` | logika domenowa i porty, czysta Java, pakiet `com.pgoogol.reels.domain` |
 | `services/reels-service/` | aplikacja Spring Boot z adapterami, pakiet `com.pgoogol.reels` |
+| `contracts/openapi/` | kontrakt REST, źródło prawdy dla API |
 | `deploy/compose/` | środowisko lokalne |
 | `deploy/ytdlp/` | przypięte wersje yt-dlp i skrypt próbny |
 
@@ -27,6 +28,9 @@ to jedna gałąź i jeden PR.
 | Serwis na hoście | `./mvnw -pl services/reels-domain -am -DskipTests install`, potem `./mvnw -pl services/reels-service spring-boot:run -Dspring-boot.run.profiles=local` |
 | Obraz z samym yt-dlp | `docker build --target ytdlp -t reels-ytdlp -f services/reels-service/Dockerfile .` |
 | Próba pobrania | `docker run --rm -v "$PWD/links.txt:/links.txt:ro" reels-ytdlp probe /links.txt` |
+
+REST wymaga nagłówka `Authorization: Bearer` z wartością `REELS_API_TOKEN` z pliku
+`.env`. Bez tej zmiennej aplikacja startuje, ale odrzuca każde żądanie.
 
 Aplikacja słucha na `http://localhost:8083`, baza na `localhost:5433`. Porty nie
 kolidują z archonem.

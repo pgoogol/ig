@@ -41,8 +41,7 @@ paths:
       domain/
     api/                 ← kontrolery REST, DTO żądań i odpowiedzi, mappery
     config/              ← wszystkie klasy @Configuration serwisu
-    common/              ← dzielone wewnątrz tego serwisu (np. rate limiting)
-    shared/exception/    ← hierarchia wyjątków serwisu
+    shared/<temat>/      ← używane przez każdą funkcję: exception, tracing, ratelimit
   ```
 
   `config/` zbiera wszystkie klasy `@Configuration`, niezależnie od tego, którą
@@ -54,7 +53,7 @@ paths:
   (`SpotifyProperties` w `enrichment/spotify/`): opisują, czego domena potrzebuje,
   a nie jak spiąć beany.
 
-- Trzymaj kod domenowy w module, do którego należy. Nie rozsypuj go po `common/`.
+- Trzymaj kod domenowy w module, do którego należy. Nie rozsypuj go po `shared/`.
 - **Serwis nigdy nie zależy od innego serwisu.** Jedyne zależności dozwolone
   wewnątrz reaktora to moduły z `libs/java/`. Potrzeba innej domeny oznacza
   wywołanie HTTP albo przeniesienie kodu do `libs/`.

@@ -29,4 +29,24 @@ management:
         include: health,info
   endpoint:
     health:
-      show-details: never
+      show-details: when-authorized
+
+logging:
+  pattern:
+    correlation: "[%X{traceId:-}] "
+
+springdoc:
+  api-docs:
+    # źródłem prawdy jest contracts/openapi; specyfikację z kodu czyta tylko test
+    enabled: false
+    version: openapi_3_1
+
+reels:
+  security:
+    # pusty token zamyka API: żadne żądanie nie przejdzie
+    api-token: ${REELS_API_TOKEN:}
+  queue:
+    # musi być dłuższe niż najdłuższy krok workera, inaczej kolejka odda rolkę,
+    # nad którą ktoś jeszcze pracuje
+    stuck-after: 10m
+    release-interval: 1m

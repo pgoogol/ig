@@ -46,7 +46,7 @@ paths:
 | Constant | UPPER_SNAKE_CASE | `MAX_RETRY_COUNT` |
 | Package | lowercase, singular | `com.pgoogol.music.catalog` |
 | DTO | suffix `Request` / `Response` | `IngestFileRequest`, `TrackResponse` |
-| Exception | suffix `Exception` | `TrackNotFoundException` |
+| Exception | suffix `Exception` | `AppException` |
 | Config class | suffix `Config` | `EnrichmentJobConfig` |
 | Entity | plain noun, no suffix | `TrackCatalog`, `Playlist` |
 
@@ -108,7 +108,7 @@ JsonNode report = objectMapper.readTree(body);
   return mapper.toResponses(accounts);
   ```
 - Prefer `List.of()`, `Map.of()`, `Set.of()` for immutable collections.
-- Annotate `@NonNull` / `@Nullable` (`org.springframework.lang`) on parameters and
+- Annotate `@NonNull` / `@Nullable` (`org.jspecify.annotations`) on parameters and
   return types of public methods.
 
 ## Loops and chaining
@@ -235,7 +235,7 @@ boolean hasRole = CollectionUtils.containsAny(roles, allowed);
 - Isolate every client in a dedicated class (`SpotifyClient`, `DeezerClient`).
   Never call a foreign API directly from a domain service.
 - Every client has a rate limiter and retry with backoff — take them from the
-  shared `common/ratelimit`, do not write your own each time.
+  `shared/ratelimit`, do not write your own each time.
 - Enforce provider-imposed limits hard in the client code, do not rely on
   configuration. MusicBrainz: 1 req/s, no exceptions — retries are subject to the
   limit too.

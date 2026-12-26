@@ -1,43 +1,38 @@
 package com.pgoogol.reels;
 
+import static com.pgoogol.reels.api.ApiRequests.authorized;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.MockMvc;
 
-@SpringBootTest
-@AutoConfigureMockMvc
-@Import(TestcontainersConfiguration.class)
-@Tag("integration")
+@IntegrationTest
 class ReelsApplicationTest {
 
     @Autowired
     private MockMvc mockMvc;
 
     @Test
-    @DisplayName("aplikacja wstaje na prawdziwej bazie i zgłasza UP")
+    @DisplayName("aplikacja wstaje na prawdziwej bazie i zgłasza UP bez tokenu")
     void health_whenDatabaseIsAvailable_returnsUp() throws Exception {
 
         // when / then
         mockMvc.perform(get("/actuator/health"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.status").value("UP"));
+            .andExpect(jsonPath("$.status").value("UP"))
+            .andExpect(jsonPath("$.components").doesNotExist());
     }
 
     @Test
-    @DisplayName("actuator nie wystawia nic poza health i info")
+    @DisplayName("actuator nie wystawia nic poza health i info, nawet z tokenem")
     void actuator_whenEndpointIsNotExposed_returnsNotFound() throws Exception {
 
         // when / then
-        mockMvc.perform(get("/actuator/env"))
+        mockMvc.perform(authorized(get("/actuator/env")))
             .andExpect(status().isNotFound());
     }
 }

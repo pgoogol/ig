@@ -33,7 +33,10 @@
 
     <!-- ==== wersje zależności ==== -->
     <spring-boot.version>4.2.1</spring-boot.version>
+    <springdoc.version>3.3.0</springdoc.version>
     <archunit.version>1.5.1</archunit.version>
+    <mapstruct.version>1.6.3</mapstruct.version>
+    <lombok.version>1.18.48</lombok.version>
 
     <!-- ==== wersje wtyczek ==== -->
     <!-- także wtyczki cyklu domyślnego: bez tego wchodzą wersje wbudowane
@@ -80,6 +83,23 @@
 
       <!-- zależności spoza BOM-u Springa -->
       <dependency>
+        <groupId>org.springdoc</groupId>
+        <artifactId>springdoc-openapi-starter-webmvc-api</artifactId>
+        <version>${springdoc.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.mapstruct</groupId>
+        <artifactId>mapstruct</artifactId>
+        <version>${mapstruct.version}</version>
+      </dependency>
+      <!-- tylko na czas kompilacji: do jara aplikacji nie wchodzi -->
+      <dependency>
+        <groupId>org.projectlombok</groupId>
+        <artifactId>lombok</artifactId>
+        <version>${lombok.version}</version>
+        <scope>provided</scope>
+      </dependency>
+      <dependency>
         <groupId>com.tngtech.archunit</groupId>
         <artifactId>archunit-junit5</artifactId>
         <version>${archunit.version}</version>
@@ -99,7 +119,24 @@
             <release>${maven.compiler.release}</release>
             <compilerArgs>
               <arg>-parameters</arg>
+              <!-- niezmapowane pole docelowe to błąd kompilacji, nie ostrzeżenie:
+                   cichy null w odpowiedzi API jest gorszy niż czerwony build -->
+              <arg>-Amapstruct.unmappedTargetPolicy=ERROR</arg>
             </compilerArgs>
+            <annotationProcessorPaths>
+              <!-- Lombok idzie PRZED MapStructem: mapper czyta typy już po
+                   wygenerowaniu przez Lomboka -->
+              <path>
+                <groupId>org.projectlombok</groupId>
+                <artifactId>lombok</artifactId>
+                <version>${lombok.version}</version>
+              </path>
+              <path>
+                <groupId>org.mapstruct</groupId>
+                <artifactId>mapstruct-processor</artifactId>
+                <version>${mapstruct.version}</version>
+              </path>
+            </annotationProcessorPaths>
           </configuration>
         </plugin>
         <plugin>

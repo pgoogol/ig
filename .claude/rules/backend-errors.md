@@ -6,20 +6,19 @@ paths:
 
 # Error handling and logging
 
-## Exception hierarchy
+## One exception class
 
-Keep a typed exception hierarchy per domain:
+Keep custom exception classes to a minimum. The service has exactly one,
+`AppException`, which carries the HTTP status, the `errorCode` and the message:
 
-```
-AppException (abstract, RuntimeException)
-  ├── NotFoundException          → 404
-  ├── ValidationException        → 400
-  ├── ConflictException          → 409
-  ├── UnauthorizedException      → 401
-  ├── ForbiddenException         → 403
-  └── ExternalServiceException   → 502
+```java
+throw new AppException(HttpStatus.NOT_FOUND, ErrorCodes.TRACK_NOT_FOUND, message);
 ```
 
+- Before throwing it, check whether the framework already has an exception for the
+  case. Spring Security's `AuthenticationException` covers `401`, Bean Validation
+  covers `400`.
+- An expected outcome of a step is a value of a `sealed` type, not an exception.
 - Every exception carries a machine-readable `errorCode` field (`TRACK_NOT_FOUND`),
   not just a message string.
 - **Keep the codes themselves in one `ErrorCodes` class per service**, never as a
@@ -32,9 +31,8 @@ AppException (abstract, RuntimeException)
   and rewording one means hunting through the whole module. The `errorCode` stays
   at the throw site — it is the contract for the client; the text is only for
   a human.
-- Do not add an exception type beyond the hierarchy above. A new type is worth it
-  only when the handler must map it to a different status code — otherwise the
-  `errorCode` already tells the client what happened.
+- Do not add a second exception class. The status is a field and the `errorCode`
+  already tells the client what happened.
 
 ## Global exception handler
 
@@ -45,11 +43,11 @@ AppException (abstract, RuntimeException)
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    @ExceptionHandler(NotFoundException.class)
-    @ResponseStatus(HttpStatus.NOT_FOUND)
-    public ErrorResponse handleNotFound(NotFoundException ex) {
-        log.warn("Resource not found: {}", ex.getErrorCode());
-        return ErrorResponse.of(ex.getErrorCode(), ex.getMessage());
+    @ExceptionHandler(AppException.class)
+    public ResponseEntity<ErrorResponse> handleApp(AppException ex) {
+        log.warn("Request rejected: {}", ex.getErrorCode());
+        ErrorResponse rejected = ErrorResponse.of(ex.getErrorCode(), ex.getMessage());
+        return ResponseEntity.status(ex.getStatus()).body(rejected);
     }
 }
 ```

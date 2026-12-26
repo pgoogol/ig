@@ -65,10 +65,21 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Zbuduj i uruchom
-        run: docker compose up -d --build --wait
+        run: |
+          echo "REELS_API_TOKEN=$(openssl rand -hex 32)" > .env
+          docker compose up -d --build --wait
 
       - name: Aplikacja odpowiada
         run: curl --fail --silent --show-error http://localhost:8083/actuator/health
+
+      - name: Link trafia do kolejki, a bez tokenu nie
+        run: |
+          source .env
+          url=http://localhost:8083/reels/api/v1/reels
+          body='{"urls": ["https://www.instagram.com/reel/DehZj9wggt0/"]}'
+          curl --fail --silent --show-error -H "Authorization: Bearer $REELS_API_TOKEN" \
+            -H 'Content-Type: application/json' -d "$body" "$url" | grep QUEUED
+          test "$(curl --silent -o /dev/null -w '%{http_code}' "$url")" = 401
 
       # bez curl_cffi Instagram odrzuca zapytania niezalogowanych
       - name: yt-dlp umie udawać przeglądarkę
