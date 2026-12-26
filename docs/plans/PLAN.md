@@ -52,7 +52,8 @@ contracts/openapi/reels.yaml
 services/reels-domain/    com.pgoogol.reels.domain   czysta Java
   model  ingest  render  retry  importer  port
 services/reels-service/   com.pgoogol.reels          Spring Boot
-  reel  ingest  download  analysis  notification  telegram  api  config  common  shared/exception
+  reel  ingest  download  analysis  notification  telegram  security  config
+  api/<zasób>  common/<temat>  shared/exception
 apps/web/                 React, src/features/reels (etap 5)
 libs/ts/api-client/       typy z kontraktu (etap 5)
 deploy/compose/           środowisko lokalne
@@ -149,7 +150,7 @@ Porty w domenie: `VideoDownloader`, `ContentAnalyzer`, `ResultSender`. Wyniki kr
 
 **Gałąź:** `etap-3-analiza`
 
-1. Domena: `AnalysisResult`, `Recipe`, `Ingredient`, `Tip`, `Workout` według schematu z dokumentu.
+1. Domena: `AnalysisResult`, `Recipe`, `Ingredient`, `Tip`, `Workout` według schematu z dokumentu. Dla typu OTHER Gemini podaje też `suggestedType`, czyli krótką nazwę rodzaju materiału. Po 10–20 rolkach w etapie 4 i po imporcie w etapie 6 zobaczymy, jakie nazwy się powtarzają, i na tej podstawie dodamy typy.
 2. Port `ContentAnalyzer` zwraca `AnalysisOutcome`: `Analyzed`, `InvalidResponse`, `Transient` albo `DailyLimitReached`.
 3. `GeminiAnalyzer` na SDK `google-genai`: wysyła plik przez Files API, czeka na gotowość, prosi o JSON według schematu, sprawdza odpowiedź i usuwa plik także po błędzie. Całość w 5 minut.
 4. Prompt w `resources/llm/reel-analysis/v1/`, wersja w konfiguracji. Opis rolki trafia do promptu jako dane, nie instrukcje.

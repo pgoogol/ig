@@ -94,16 +94,31 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example:
+            errorCode: VALIDATION_FAILED
+            message: 'size: must be less than or equal to 100'
+            timestamp: '2026-12-26T12:00:00Z'
+            traceId: f869f460-5679-4877-b32c-4f3fa5ac8178
     Unauthorized:
       description: Brak tokenu albo zły token
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example:
+            errorCode: UNAUTHORIZED
+            message: 'Wymagany nagłówek Authorization: Bearer <token>'
+            timestamp: '2026-12-26T12:00:00Z'
+            traceId: f869f460-5679-4877-b32c-4f3fa5ac8178
     NotFound:
       description: Nie ma takiej rolki
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example:
+            errorCode: REEL_NOT_FOUND
+            message: Nie ma rolki DehZj9wggt0
+            timestamp: '2026-12-26T12:00:00Z'
+            traceId: f869f460-5679-4877-b32c-4f3fa5ac8178
 
   schemas:
 
@@ -120,6 +135,8 @@ components:
 
     ContentType:
       type: string
+      description: |
+        Lista może się wydłużyć. Klient ma traktować nieznaną wartość jak `OTHER`.
       enum: [RECIPE, TIP, WORKOUT, OTHER]
 
     SubmitReelsRequest:
@@ -220,7 +237,7 @@ components:
       type: object
       required: [errorCode, message, timestamp]
       properties:
-        errorCode: { type: string, examples: [REEL_NOT_FOUND] }
+        errorCode: { type: string }
         message: { type: string }
         timestamp: { type: string, format: date-time }
         traceId: { type: [string, 'null'] }
