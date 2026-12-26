@@ -1,4 +1,4 @@
-package com.pgoogol.reels.api;
+package com.pgoogol.reels.api.reel;
 
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;

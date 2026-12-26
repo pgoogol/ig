@@ -1,5 +1,6 @@
 package com.pgoogol.reels.reel;
 
+import com.pgoogol.reels.domain.model.ReelStatus;
 import com.pgoogol.reels.domain.model.WorkerStep;
 import java.time.Clock;
 import java.time.Instant;
@@ -21,24 +22,25 @@ public class ReelQueue {
     private final QueueProperties properties;
     private final Clock clock;
 
-    /** Bierze następną rolkę. Dwa wywołania naraz nie dostaną tej samej. */
+    /** Dwa wywołania naraz nie dostaną tej samej rolki. */
     @Transactional
     public Optional<Reel> claimNext(WorkerStep step) {
 
         Instant now = clock.instant();
-        if (workerPauseRepository.existsByWorkerAndPausedUntilAfter(step, now)) {
+        boolean paused = workerPauseRepository.existsByWorkerAndPausedUntilAfter(step, now);
+        if (paused) {
 
             return Optional.empty();
         }
-        String waiting = step.waiting().name();
-        Optional<Reel> next = reelRepository.lockNextWaiting(waiting, now);
+        ReelStatus waiting = step.waiting();
+        Optional<Reel> next = reelRepository.lockNextWaiting(waiting.name(), now);
         next.ifPresent(reel -> reel.claim(step, now));
         return next;
     }
 
     /**
-     * Oddaje rolki porzucone w trakcie kroku, np. po restarcie. Nie zwiększa
-     * liczby prób, bo to nie rolka zawiniła.
+     * Oddaje rolki porzucone w trakcie kroku, np. po restarcie. Liczba prób się nie
+     * zmienia, bo to nie rolka zawiniła.
      *
      * @return ile rolek wróciło do kolejki
      */

@@ -2,7 +2,6 @@ package com.pgoogol.reels.shared.exception;
 
 import java.util.Objects;
 
-/** Bazowy wyjątek serwisu, zawsze z kodem, na którym może się oprzeć klient. */
 public abstract class AppException extends RuntimeException {
 
     private final String errorCode;

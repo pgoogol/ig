@@ -107,7 +107,7 @@ class ReelIngestServiceTest {
 
         // then
         assertThat(result).isEqualTo(new InProgress());
-        assertThat(stored().getStatus()).isEqualTo(status);
+        assertThat(storedStatus()).isEqualTo(status);
     }
 
     @Test
@@ -122,7 +122,7 @@ class ReelIngestServiceTest {
 
         // then
         assertThat(result).isEqualTo(new AlreadyAnalyzed());
-        assertThat(stored().getStatus()).isEqualTo(ReelStatus.ANALYZED);
+        assertThat(storedStatus()).isEqualTo(ReelStatus.ANALYZED);
     }
 
     @Test
@@ -209,6 +209,12 @@ class ReelIngestServiceTest {
         assertThat(outcomes).filteredOn(Queued.class::isInstance).hasSize(1);
         assertThat(outcomes).filteredOn(InProgress.class::isInstance).hasSize(7);
         assertThat(reelRepository.count()).isEqualTo(1);
+    }
+
+    private ReelStatus storedStatus() {
+
+        Reel reel = stored();
+        return reel.getStatus();
     }
 
     private Reel stored() {

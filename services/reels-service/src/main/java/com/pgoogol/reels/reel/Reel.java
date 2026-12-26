@@ -90,7 +90,6 @@ public class Reel {
 
     }
 
-    /** Worker zaczyna krok. */
     void claim(WorkerStep step, Instant now) {
 
         if (!Objects.equals(status, step.waiting())) {
@@ -104,7 +103,6 @@ public class Reel {
         updatedAt = now;
     }
 
-    /** Nieudana rolka zaczyna od początku, na prośbę tego, kto wysłał ją ponownie. */
     public void requeue(ReelSource newSource, @Nullable String newCollection,
                         @Nullable Long newChatId, Instant now) {
 
@@ -124,7 +122,7 @@ public class Reel {
     }
 
     /**
-     * Ktoś wysłał rolkę, która już czeka albo się przetwarza. Zaległa rolka z
+     * Dołącza kolejnego nadawcę do rolki, która już jest w toku. Zaległa rolka z
      * importu przejmuje jego pierwszeństwo, a czat dostaje wynik, jeśli rolka
      * nie miała dotąd odbiorcy.
      *

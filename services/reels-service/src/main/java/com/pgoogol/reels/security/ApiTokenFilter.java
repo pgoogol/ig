@@ -1,4 +1,4 @@
-package com.pgoogol.reels.config;
+package com.pgoogol.reels.security;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -18,12 +18,9 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-/**
- * Uwierzytelnia żądanie z poprawnym {@code Authorization: Bearer}. Żądanie bez
- * tokenu przepuszcza dalej, a o odmowie decydują reguły w {@link SecurityConfig}.
- */
+/** Żądanie bez tokenu idzie dalej: o odmowie decydują reguły w {@code SecurityConfig}. */
 @RequiredArgsConstructor
-class ApiTokenFilter extends OncePerRequestFilter {
+public class ApiTokenFilter extends OncePerRequestFilter {
 
     private static final String BEARER = "Bearer ";
 
@@ -43,16 +40,16 @@ class ApiTokenFilter extends OncePerRequestFilter {
 
     private boolean isValid(@Nullable String header) {
 
-        if (!properties.hasToken() || Objects.isNull(header) || !header.startsWith(BEARER)) {
+        if (!properties.hasToken()) {
 
             return false;
         }
-        String token = header.substring(BEARER.length());
-        byte[] actual = token.getBytes(StandardCharsets.UTF_8);
-        String configured = properties.apiToken();
-        byte[] expected = configured.getBytes(StandardCharsets.UTF_8);
+        String actual = Objects.requireNonNullElse(header, "");
+        String expected = BEARER + properties.apiToken();
+        byte[] actualBytes = actual.getBytes(StandardCharsets.UTF_8);
+        byte[] expectedBytes = expected.getBytes(StandardCharsets.UTF_8);
         // porównanie w stałym czasie: czas odpowiedzi nie zdradza, ile znaków się zgadza
-        return MessageDigest.isEqual(actual, expected);
+        return MessageDigest.isEqual(actualBytes, expectedBytes);
     }
 
     private void authenticate() {

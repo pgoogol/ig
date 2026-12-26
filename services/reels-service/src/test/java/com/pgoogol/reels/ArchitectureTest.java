@@ -11,6 +11,8 @@ import com.tngtech.archunit.lang.ArchRule;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 /**
  * Egzekucja reguł z .claude/rules: granice pakietów, czysta domena i dostawcy
@@ -106,6 +108,40 @@ class ArchitectureTest {
 
         // when / then
         rule.check(classesUnderTest);
+    }
+
+    @Test
+    @DisplayName("obsługa błędów stoi osobno od kontrolerów")
+    void exceptionHandling_livesInSharedException() {
+
+        // given
+        ArchRule rule = classes()
+            .that().areAnnotatedWith(RestControllerAdvice.class)
+            .or().areAssignableTo(Exception.class)
+            .should().resideInAPackage(BASE + ".shared.exception..")
+            .because("wyjątki, ich kody i zamiana na odpowiedź to jeden temat");
+
+        // when / then
+        rule.check(classesUnderTest);
+    }
+
+    @Test
+    @DisplayName("w config są tylko klasy @Configuration i nie ma ich nigdzie indziej")
+    void config_containsOnlyConfigurationClasses() {
+
+        // given
+        ArchRule onlyConfiguration = classes()
+            .that().resideInAPackage(BASE + ".config..").and().areTopLevelClasses()
+            .should().beAnnotatedWith(Configuration.class)
+            .because("filtry i właściwości mieszkają przy swojej funkcji");
+        ArchRule nowhereElse = classes()
+            .that().areAnnotatedWith(Configuration.class)
+            .should().resideInAPackage(BASE + ".config..")
+            .because("łączenie beanów ma jedno miejsce");
+
+        // when / then
+        onlyConfiguration.check(classesUnderTest);
+        nowhereElse.check(classesUnderTest);
     }
 
     @Test

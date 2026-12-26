@@ -20,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.yaml.snakeyaml.Yaml;
 
 /**
@@ -78,51 +79,69 @@ class OpenApiContractTest {
     /** JSON jest poprawnym YAML-em, więc oba dokumenty czyta ten sam parser. */
     private Map<String, Object> generatedSpec() throws Exception {
 
-        MockHttpServletResponse response = mockMvc.perform(get("/v3/api-docs")
+        MvcResult result = mockMvc.perform(get("/v3/api-docs")
                 .header(HttpHeaders.AUTHORIZATION, IntegrationTest.BEARER))
-            .andReturn().getResponse();
+            .andReturn();
+        MockHttpServletResponse response = result.getResponse();
         String json = response.getContentAsString(StandardCharsets.UTF_8);
         return new Yaml().load(json);
     }
 
+    /** Klucz to metoda ze ścieżką, np. {@code get /reels/api/v1/reels}. */
     private static Map<String, Set<String>> parametersByOperation(Map<String, Object> spec) {
 
         Map<String, Set<String>> operations = new TreeMap<>();
-        object(spec, "paths").forEach((path, item) -> asObject(item).entrySet().stream()
-            .filter(entry -> METHODS.contains(entry.getKey()))
-            .forEach(entry -> operations.put(entry.getKey() + " " + path,
-                parameterNames(asObject(entry.getValue())))));
+        Map<String, Object> paths = object(spec, "paths");
+        paths.forEach((path, item) -> collectOperations(path, asObject(item), operations));
         return operations;
+    }
+
+    private static void collectOperations(String path, Map<String, Object> item,
+                                          Map<String, Set<String>> operations) {
+
+        item.forEach((method, operation) -> {
+
+            if (METHODS.contains(method)) {
+
+                operations.put(method + " " + path, parameterNames(asObject(operation)));
+            }
+        });
     }
 
     @SuppressWarnings("unchecked")
     private static Set<String> parameterNames(Map<String, Object> operation) {
 
-        List<Object> parameters = (List<Object>) operation.getOrDefault("parameters", List.of());
+        List<Map<String, Object>> parameters =
+            (List<Map<String, Object>>) operation.getOrDefault("parameters", List.of());
         return parameters.stream()
-            .map(parameter -> (String) asObject(parameter).get("name"))
+            .map(parameter -> (String) parameter.get("name"))
             .collect(Collectors.toCollection(TreeSet::new));
     }
 
     private static Map<String, Set<String>> fieldsBySchema(Map<String, Object> spec) {
 
-        Map<String, Object> components = object(spec, "components");
         Map<String, Set<String>> fields = new TreeMap<>();
-        object(components, "schemas").forEach((name, schema) -> {
-
-            Map<String, Object> properties = object(asObject(schema), "properties");
-            if (!properties.isEmpty()) {
-
-                fields.put(GENERATED_NAMES.getOrDefault(name, name),
-                    new TreeSet<>(properties.keySet()));
-            }
-        });
+        Map<String, Object> components = object(spec, "components");
+        Map<String, Object> schemas = object(components, "schemas");
+        schemas.forEach((name, schema) -> collectFields(name, asObject(schema), fields));
         return fields;
+    }
+
+    private static void collectFields(String name, Map<String, Object> schema,
+                                      Map<String, Set<String>> fields) {
+
+        Map<String, Object> properties = object(schema, "properties");
+        if (!properties.isEmpty()) {
+
+            String contractName = GENERATED_NAMES.getOrDefault(name, name);
+            fields.put(contractName, new TreeSet<>(properties.keySet()));
+        }
     }
 
     private static Map<String, Object> object(Map<String, Object> parent, String key) {
 
-        return asObject(parent.getOrDefault(key, Map.of()));
+        Object value = parent.getOrDefault(key, Map.of());
+        return asObject(value);
     }
 
     @SuppressWarnings("unchecked")

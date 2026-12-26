@@ -1,4 +1,4 @@
-package com.pgoogol.reels.api;
+package com.pgoogol.reels.api.reel;
 
 import com.pgoogol.reels.domain.ingest.Shortcode;
 import com.pgoogol.reels.domain.ingest.SubmitResult;

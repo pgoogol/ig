@@ -10,7 +10,6 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.Objects;
 
-/** Przerwa całego workera, np. po blokadzie Instagrama. Przeżywa restart. */
 @Entity
 @Table(name = "worker_pause")
 public class WorkerPause {

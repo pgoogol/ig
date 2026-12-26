@@ -1,4 +1,4 @@
-package com.pgoogol.reels.api;
+package com.pgoogol.reels.api.reel;
 
 import static com.pgoogol.reels.reel.ReelRow.reel;
 import static org.hamcrest.Matchers.contains;

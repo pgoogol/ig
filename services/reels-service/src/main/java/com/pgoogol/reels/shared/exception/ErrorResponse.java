@@ -1,11 +1,10 @@
-package com.pgoogol.reels.api;
+package com.pgoogol.reels.shared.exception;
 
-import com.pgoogol.reels.common.TraceIdFilter;
+import com.pgoogol.reels.common.tracing.TraceIdFilter;
 import java.time.Instant;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.MDC;
 
-/** Jednolity format błędu API. */
 public record ErrorResponse(String errorCode, String message, Instant timestamp,
                             @Nullable String traceId) {
 

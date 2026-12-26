@@ -1,9 +1,8 @@
-package com.pgoogol.reels.api;
+package com.pgoogol.reels.api.reel;
 
 import com.pgoogol.reels.reel.Reel;
 import org.mapstruct.Mapper;
 
-/** Encja na DTO z kontraktu. Pole, którego nie da się zmapować, zatrzymuje build. */
 @Mapper(componentModel = "spring")
 public interface ReelApiMapper {
 

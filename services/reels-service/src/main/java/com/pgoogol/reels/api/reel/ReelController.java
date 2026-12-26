@@ -1,5 +1,6 @@
-package com.pgoogol.reels.api;
+package com.pgoogol.reels.api.reel;
 
+import com.pgoogol.reels.api.PageResponse;
 import com.pgoogol.reels.domain.model.ContentType;
 import com.pgoogol.reels.domain.model.ReelSource;
 import com.pgoogol.reels.domain.model.ReelStatus;
@@ -33,7 +34,8 @@ public class ReelController {
     @PostMapping
     public SubmitReelsResponse submit(@Valid @RequestBody SubmitReelsRequest request) {
 
-        ReelSource source = request.source().toReelSource();
+        SubmitSource submitSource = request.source();
+        ReelSource source = submitSource.toReelSource();
         List<LinkSubmission> submissions = linkSubmissionService.submitAll(request.urls(), source,
             request.collection(), null);
         return SubmitReelsResponse.of(submissions);

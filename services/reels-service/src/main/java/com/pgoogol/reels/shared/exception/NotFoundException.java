@@ -1,6 +1,5 @@
 package com.pgoogol.reels.shared.exception;
 
-/** Brak zasobu, HTTP 404. */
 public class NotFoundException extends AppException {
 
     public NotFoundException(String errorCode, String message) {

@@ -1,4 +1,4 @@
-package com.pgoogol.reels.config;
+package com.pgoogol.reels.security;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
@@ -13,7 +13,8 @@ public record ApiSecurityProperties(@DefaultValue("") String apiToken) {
 
     public ApiSecurityProperties {
 
-        if (!apiToken.isBlank() && apiToken.length() < MIN_TOKEN_LENGTH) {
+        boolean tooShort = !apiToken.isBlank() && apiToken.length() < MIN_TOKEN_LENGTH;
+        if (tooShort) {
 
             throw new IllegalArgumentException(
                 "REELS_API_TOKEN musi mieć co najmniej %d znaków".formatted(MIN_TOKEN_LENGTH));

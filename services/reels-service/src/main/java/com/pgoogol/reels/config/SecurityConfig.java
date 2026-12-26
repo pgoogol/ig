@@ -1,5 +1,7 @@
 package com.pgoogol.reels.config;
 
+import com.pgoogol.reels.security.ApiSecurityProperties;
+import com.pgoogol.reels.security.ApiTokenFilter;
 import com.pgoogol.reels.shared.exception.ErrorCodes;
 import com.pgoogol.reels.shared.exception.ExceptionMessageConstants;
 import com.pgoogol.reels.shared.exception.UnauthorizedException;

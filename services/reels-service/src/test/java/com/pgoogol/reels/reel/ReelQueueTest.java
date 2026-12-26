@@ -89,7 +89,7 @@ class ReelQueueTest {
 
         // then
         assertThat(claimed).map(Reel::getShortcode).contains("downloaded1");
-        assertThat(stored("downloaded1").getStatus()).isEqualTo(ReelStatus.ANALYZING);
+        assertThat(storedStatus("downloaded1")).isEqualTo(ReelStatus.ANALYZING);
     }
 
     @Test
@@ -105,7 +105,8 @@ class ReelQueueTest {
         // when
         List<String> order = Stream.generate(() -> reelQueue.claimNext(WorkerStep.DOWNLOAD))
             .takeWhile(Optional::isPresent)
-            .map(claimed -> claimed.get().getShortcode())
+            .flatMap(Optional::stream)
+            .map(Reel::getShortcode)
             .toList();
 
         // then
@@ -117,10 +118,10 @@ class ReelQueueTest {
     void claimNext_whenRetryIsInFuture_skipsReel() {
 
         // given
-        Instant now = Instant.now();
-        reel("later-reel").nextAttemptAt(now.plus(Duration.ofMinutes(5))).age(Duration.ofHours(1))
-            .insert(jdbcClient);
-        reel("due-reel").nextAttemptAt(now.minus(Duration.ofMinutes(5))).insert(jdbcClient);
+        Instant later = minutesFromNow(5);
+        Instant earlier = minutesFromNow(-5);
+        reel("later-reel").nextAttemptAt(later).age(Duration.ofHours(1)).insert(jdbcClient);
+        reel("due-reel").nextAttemptAt(earlier).insert(jdbcClient);
 
         // when
         Optional<Reel> first = reelQueue.claimNext(WorkerStep.DOWNLOAD);
@@ -138,7 +139,7 @@ class ReelQueueTest {
         // given
         reel("new-reel").insert(jdbcClient);
         reel("downloaded1").status(ReelStatus.DOWNLOADED).insert(jdbcClient);
-        pause(WorkerStep.DOWNLOAD, Duration.ofMinutes(30));
+        pause(WorkerStep.DOWNLOAD, minutesFromNow(30));
 
         // when / then
         assertAll(
@@ -152,7 +153,7 @@ class ReelQueueTest {
 
         // given
         reel("new-reel").insert(jdbcClient);
-        pause(WorkerStep.DOWNLOAD, Duration.ofMinutes(-1));
+        pause(WorkerStep.DOWNLOAD, minutesFromNow(-1));
 
         // when / then
         assertThat(reelQueue.claimNext(WorkerStep.DOWNLOAD)).isPresent();
@@ -216,7 +217,7 @@ class ReelQueueTest {
     void releaseStuck_whenWorkTakesTooLong_returnsReelToQueue() {
 
         // given
-        Instant longAgo = Instant.now().minus(Duration.ofMinutes(11));
+        Instant longAgo = minutesFromNow(-11);
         reel("stuck-download").status(ReelStatus.DOWNLOADING).attempts(2).claimedAt(longAgo)
             .insert(jdbcClient);
         reel("stuck-analysis").status(ReelStatus.ANALYZING).claimedAt(longAgo).insert(jdbcClient);
@@ -230,7 +231,7 @@ class ReelQueueTest {
             () -> assertThat(download.getStatus()).isEqualTo(ReelStatus.NEW),
             () -> assertThat(download.getAttempts()).isEqualTo(2),
             () -> assertThat(download.getClaimedAt()).isNull(),
-            () -> assertThat(stored("stuck-analysis").getStatus()).isEqualTo(ReelStatus.DOWNLOADED));
+            () -> assertThat(storedStatus("stuck-analysis")).isEqualTo(ReelStatus.DOWNLOADED));
     }
 
     @Test
@@ -238,7 +239,7 @@ class ReelQueueTest {
     void releaseStuck_whenWorkIsRecent_leavesReelAlone() {
 
         // given
-        Instant recently = Instant.now().minus(Duration.ofMinutes(9));
+        Instant recently = minutesFromNow(-9);
         reel("busy-reel").status(ReelStatus.DOWNLOADING).claimedAt(recently).insert(jdbcClient);
 
         // when
@@ -246,7 +247,7 @@ class ReelQueueTest {
 
         // then
         assertThat(released).isZero();
-        assertThat(stored("busy-reel").getStatus()).isEqualTo(ReelStatus.DOWNLOADING);
+        assertThat(storedStatus("busy-reel")).isEqualTo(ReelStatus.DOWNLOADING);
     }
 
     private Optional<Reel> claimInAnotherTransaction(ExecutorService executor) {
@@ -262,15 +263,27 @@ class ReelQueueTest {
         }
     }
 
-    private void pause(WorkerStep step, Duration fromNow) {
+    private void pause(WorkerStep step, Instant until) {
 
-        Instant until = Instant.now().plus(fromNow);
-        workerPauseRepository.saveAndFlush(new WorkerPause(step, until, "test"));
+        WorkerPause pause = new WorkerPause(step, until, "test");
+        workerPauseRepository.saveAndFlush(pause);
+    }
+
+    private static Instant minutesFromNow(long minutes) {
+
+        Instant now = Instant.now();
+        return now.plus(Duration.ofMinutes(minutes));
     }
 
     private Reel stored(String shortcode) {
 
         return reelRepository.findByShortcode(shortcode).orElseThrow();
+    }
+
+    private ReelStatus storedStatus(String shortcode) {
+
+        Reel reel = stored(shortcode);
+        return reel.getStatus();
     }
 
     private long countWithStatus(ReelStatus status) {

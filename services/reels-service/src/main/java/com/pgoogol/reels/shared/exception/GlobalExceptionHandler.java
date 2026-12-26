@@ -1,15 +1,16 @@
-package com.pgoogol.reels.api;
+package com.pgoogol.reels.shared.exception;
 
-import com.pgoogol.reels.shared.exception.ErrorCodes;
-import com.pgoogol.reels.shared.exception.ExceptionMessageConstants;
-import com.pgoogol.reels.shared.exception.NotFoundException;
-import com.pgoogol.reels.shared.exception.UnauthorizedException;
+import java.util.List;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.MessageSourceResolvable;
+import org.springframework.core.MethodParameter;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.FieldError;
+import org.springframework.validation.method.ParameterValidationResult;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -17,7 +18,6 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
-/** Jedyne miejsce, w którym wyjątek zamienia się w odpowiedź. */
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -42,8 +42,9 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ErrorResponse handleInvalidBody(MethodArgumentNotValidException ex) {
 
-        String details = ex.getBindingResult().getFieldErrors().stream()
-            .map(error -> error.getField() + ": " + error.getDefaultMessage())
+        List<FieldError> errors = ex.getFieldErrors();
+        String details = errors.stream()
+            .map(this::describe)
             .sorted()
             .collect(Collectors.joining("; "));
         return validationFailed(details);
@@ -53,10 +54,9 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ErrorResponse handleInvalidParameters(HandlerMethodValidationException ex) {
 
-        String details = ex.getParameterValidationResults().stream()
-            .flatMap(result -> result.getResolvableErrors().stream()
-                .map(error -> result.getMethodParameter().getParameterName() + ": "
-                    + error.getDefaultMessage()))
+        List<ParameterValidationResult> results = ex.getParameterValidationResults();
+        String details = results.stream()
+            .map(this::describe)
             .sorted()
             .collect(Collectors.joining("; "));
         return validationFailed(details);
@@ -79,8 +79,8 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * Wyjątki samego Springa niosą własny status (404 dla nieznanego adresu, 405
-     * dla złej metody). Reszta to błąd serwisu.
+     * Wyjątki samego Springa niosą własny status, np. 404 dla nieznanego adresu
+     * albo 405 dla złej metody. Bez tego każdy z nich wyglądałby jak błąd serwisu.
      */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleOther(Exception ex) {
@@ -97,6 +97,21 @@ public class GlobalExceptionHandler {
         ErrorResponse failure = ErrorResponse.of(ErrorCodes.INTERNAL_ERROR,
             ExceptionMessageConstants.INTERNAL_ERROR);
         return ResponseEntity.internalServerError().body(failure);
+    }
+
+    private String describe(FieldError error) {
+
+        return error.getField() + ": " + error.getDefaultMessage();
+    }
+
+    private String describe(ParameterValidationResult result) {
+
+        MethodParameter parameter = result.getMethodParameter();
+        List<MessageSourceResolvable> errors = result.getResolvableErrors();
+        String messages = errors.stream()
+            .map(MessageSourceResolvable::getDefaultMessage)
+            .collect(Collectors.joining(", "));
+        return parameter.getParameterName() + ": " + messages;
     }
 
     private ErrorResponse validationFailed(String details) {

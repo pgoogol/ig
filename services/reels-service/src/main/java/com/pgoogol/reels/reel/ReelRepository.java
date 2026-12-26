@@ -17,11 +17,7 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface ReelRepository extends JpaRepository<Reel, UUID> {
 
-    /**
-     * Wstawia nową rolkę w stanie NEW.
-     *
-     * @return 1 dla nowej rolki, 0, gdy taki shortcode już jest w tabeli
-     */
+    /** @return 1 dla nowej rolki, 0, gdy taki shortcode już jest w tabeli */
     @Modifying
     @Query(nativeQuery = true, value = """
         insert into reel (id, shortcode, url, source, collection, status, chat_id,
@@ -40,9 +36,8 @@ public interface ReelRepository extends JpaRepository<Reel, UUID> {
     Optional<Reel> lockByShortcode(String shortcode);
 
     /**
-     * Następna rolka do wzięcia, zablokowana do końca transakcji. Wiersze
-     * zablokowane przez innego workera są pomijane, a zaległe z importu czekają,
-     * aż skończą się pozostałe.
+     * Wiersze zablokowane przez innego workera są pomijane, a zaległe z importu
+     * czekają, aż skończą się pozostałe.
      */
     @Query(nativeQuery = true, value = """
         select * from reel
@@ -53,7 +48,7 @@ public interface ReelRepository extends JpaRepository<Reel, UUID> {
         """)
     Optional<Reel> lockNextWaiting(String status, Instant now);
 
-    /** Miejsce w kolejce do pobrania, liczone od 1, w tej samej kolejności co wyżej. */
+    /** Kolejność musi być taka sama jak w {@link #lockNextWaiting}. */
     @Query(nativeQuery = true, value = """
         select count(*)
         from reel ahead, reel mine
@@ -64,7 +59,6 @@ public interface ReelRepository extends JpaRepository<Reel, UUID> {
         """)
     long positionInQueue(String shortcode);
 
-    /** Oddaje do kolejki rolki, nad którymi praca trwa podejrzanie długo. */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""
         update versioned Reel r

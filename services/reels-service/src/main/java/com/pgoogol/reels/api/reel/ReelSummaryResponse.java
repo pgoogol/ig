@@ -1,4 +1,4 @@
-package com.pgoogol.reels.api;
+package com.pgoogol.reels.api.reel;
 
 import com.pgoogol.reels.domain.model.ContentType;
 import com.pgoogol.reels.domain.model.ReelSource;

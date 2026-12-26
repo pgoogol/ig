@@ -1,12 +1,9 @@
-package com.pgoogol.reels.api;
+package com.pgoogol.reels.api.reel;
 
 import com.pgoogol.reels.ingest.LinkSubmission;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * @param queued ile linków trafiło do kolejki
- */
 public record SubmitReelsResponse(int queued, List<SubmitItemResponse> items) {
 
     public static SubmitReelsResponse of(List<LinkSubmission> submissions) {

@@ -15,7 +15,8 @@ public record RetryPolicy(List<Duration> delays) {
 
         Objects.requireNonNull(delays, "delays");
         delays = List.copyOf(delays);
-        if (delays.stream().anyMatch(delay -> delay.isNegative() || delay.isZero())) {
+        boolean allPositive = delays.stream().allMatch(Duration::isPositive);
+        if (!allPositive) {
 
             throw new IllegalArgumentException("Odstęp ponowienia musi być dodatni: " + delays);
         }

@@ -54,7 +54,9 @@ public class ReelIngestService {
 
     private SubmitResult joined(Reel reel, Shortcode shortcode, boolean promoted) {
 
-        if (promoted && Objects.equals(reel.getStatus(), ReelStatus.NEW)) {
+        boolean waitsForDownload = Objects.equals(reel.getStatus(), ReelStatus.NEW);
+        boolean movedUpInQueue = promoted && waitsForDownload;
+        if (movedUpInQueue) {
 
             return flushAndQueue(shortcode);
         }

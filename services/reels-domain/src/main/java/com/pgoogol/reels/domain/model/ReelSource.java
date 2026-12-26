@@ -1,6 +1,5 @@
 package com.pgoogol.reels.domain.model;
 
-/** Skąd przyszedł link. */
 public enum ReelSource {
 
     TELEGRAM,

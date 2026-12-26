@@ -1,6 +1,7 @@
 package com.pgoogol.reels.domain.ingest;
 
 import java.util.Objects;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -17,7 +18,8 @@ public record Shortcode(String value) {
     public Shortcode {
 
         Objects.requireNonNull(value, "value");
-        if (!VALID.matcher(value).matches()) {
+        Matcher matcher = VALID.matcher(value);
+        if (!matcher.matches()) {
 
             throw new IllegalArgumentException("Niepoprawny identyfikator rolki: " + value);
         }

@@ -19,6 +19,7 @@ create table reel (
     video_path      text,
     downloaded_at   timestamptz,
 
+    -- celowo bez listy dozwolonych wartości: typów materiałów będzie przybywać
     content_type    text,
     result          jsonb,
     analysis_model  text,
@@ -34,8 +35,7 @@ create table reel (
     constraint uq_reel_shortcode unique (shortcode),
     constraint ck_reel_source check (source in ('TELEGRAM', 'META_EXPORT', 'CHROME_EXT', 'API')),
     constraint ck_reel_status check (status in
-        ('NEW', 'DOWNLOADING', 'DOWNLOADED', 'ANALYZING', 'ANALYZED', 'FAILED')),
-    constraint ck_reel_content_type check (content_type in ('RECIPE', 'TIP', 'WORKOUT', 'OTHER'))
+        ('NEW', 'DOWNLOADING', 'DOWNLOADED', 'ANALYZING', 'ANALYZED', 'FAILED'))
 );
 
 create index ix_reel_status_next_attempt on reel (status, next_attempt_at);

@@ -1,4 +1,4 @@
-package com.pgoogol.reels.config;
+package com.pgoogol.reels.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;

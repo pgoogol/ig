@@ -3,6 +3,7 @@ package com.pgoogol.reels.reel;
 import com.pgoogol.reels.domain.model.ReelSource;
 import com.pgoogol.reels.domain.model.ReelStatus;
 import java.sql.Timestamp;
+import java.sql.Types;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
@@ -85,7 +86,9 @@ public final class ReelRow {
 
     public void insert(JdbcClient jdbcClient) {
 
-        Timestamp created = Timestamp.from(Instant.now().minus(age));
+        Instant now = Instant.now();
+        Instant createdAt = now.minus(age);
+        Timestamp created = Timestamp.from(createdAt);
         jdbcClient.sql("""
                 insert into reel (id, shortcode, url, source, status, attempts, next_attempt_at,
                                   claimed_at, chat_id, collection, last_error, created_at, updated_at)
@@ -98,11 +101,11 @@ public final class ReelRow {
             .param("source", source.name())
             .param("status", status.name())
             .param("attempts", attempts)
-            .param("nextAttemptAt", timestamp(nextAttemptAt), java.sql.Types.TIMESTAMP)
-            .param("claimedAt", timestamp(claimedAt), java.sql.Types.TIMESTAMP)
-            .param("chatId", chatId, java.sql.Types.BIGINT)
-            .param("collection", collection, java.sql.Types.VARCHAR)
-            .param("lastError", lastError(), java.sql.Types.VARCHAR)
+            .param("nextAttemptAt", timestamp(nextAttemptAt), Types.TIMESTAMP)
+            .param("claimedAt", timestamp(claimedAt), Types.TIMESTAMP)
+            .param("chatId", chatId, Types.BIGINT)
+            .param("collection", collection, Types.VARCHAR)
+            .param("lastError", lastError(), Types.VARCHAR)
             .param("created", created)
             .update();
     }
