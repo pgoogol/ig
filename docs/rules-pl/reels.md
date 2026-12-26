@@ -19,12 +19,12 @@ paths:
 
 | System | Port w `reels-domain` | Pakiet adaptera w `reels-service` |
 |---|---|---|
-| Instagram (yt-dlp) | `VideoDownloader` | `download` |
+| Instagram (yt-dlp) | `VideoDownloader` | `download/ytdlp` |
 | Gemini | `ContentAnalyzer` | `analysis` |
 | Telegram | `ResultSender` | `telegram` |
 
 - Typy z SDK dostawcy nie wychodzą poza pakiet swojego adaptera.
-- Zewnętrzny proces może uruchomić tylko pakiet `download`.
+- Zewnętrzny proces może uruchomić tylko pakiet `download/ytdlp`.
 - Testy nie łączą się z Instagramem, Gemini ani Telegramem. Używaj fake'ów,
   WireMocka albo skryptu, który udaje yt-dlp.
 
@@ -34,6 +34,8 @@ paths:
 |---|---|
 | `api/<zasób>` | kontroler, mapper i DTO jednego zasobu, np. `api/reel` |
 | `api` | tylko to, co wspólne dla wszystkich zasobów, np. `PageResponse` |
+| `download` | worker pobierania, odstępy między rolkami, zapis wyniku |
+| `download/ytdlp` | wszystko, co wie o yt-dlp; zależy tylko od domeny |
 | `shared/exception` | `AppException`, kody błędów, `GlobalExceptionHandler`, `ErrorResponse` |
 | `shared/tracing` | identyfikator żądania do logów i odpowiedzi z błędem |
 | `security` | filtry uwierzytelniania i ich właściwości |
@@ -76,7 +78,21 @@ wspólnego wyniku i wspólnego formattera.
   tekstu od użytkownika.
 - yt-dlp i jego zależności mają przypięte wersje z sumami kontrolnymi w
   `deploy/ytdlp/requirements.txt`. Zmieniaj `requirements.in`, potem wygeneruj plik.
+- Proces potomny dostaje tylko zmienne wypisane w `ProcessRunner`. Nasz token i hasło
+  bazy nigdy do niego nie trafiają.
+- yt-dlp podaje przyczynę tylko w tekście. Po każdej zmianie wersji porównaj jego
+  komunikaty z `YtDlpErrorClassifierTest`.
+- CI uruchamia aplikację z `REELS_DOWNLOAD_ENABLED=false`.
 - Nie commituj ciasteczek, pobranych filmów ani eksportu Meta.
+
+## Niepowodzenia a kolejka
+
+- Spodziewane niepowodzenie to wartość `DownloadResult.Failure`. O tym, co dalej,
+  decyduje jedno miejsce, `DownloadFailurePolicy`.
+- Żadne niepowodzenie nie może trzymać jednej rolki na początku kolejki bez końca. Jeśli
+  rolka wraca bez straty próby, liczbę powrotów musi ograniczać coś innego.
+- Worker, który pracuje dłużej niż kilka sekund, dostaje własny harmonogram. Wspólny
+  wykonuje wszystkie zadania z `fixedDelay` w jednym wątku.
 
 ## Co wymusza którą regułę
 
@@ -84,6 +100,7 @@ wspólnego wyniku i wspólnego formattera.
 |---|---|
 | brak Springa, Jacksona i SDK w domenie | `bannedDependencies` w `reels-domain`, `ArchitectureTest` |
 | SDK i procesy tylko w swoim adapterze | `ArchitectureTest` |
+| `download/ytdlp` zależy tylko od domeny | `ArchitectureTest` |
 | zawartość `config`, `shared` i `shared/exception` | `ArchitectureTest` |
 | jedna klasa wyjątku | `ArchitectureTest` |
 | typ materiału tylko ze słownika | klucz obcy w `reel` |

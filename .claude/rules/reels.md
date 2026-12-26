@@ -18,12 +18,12 @@ paths:
 
 | System | Port in `reels-domain` | Adapter package in `reels-service` |
 |---|---|---|
-| Instagram (yt-dlp) | `VideoDownloader` | `download` |
+| Instagram (yt-dlp) | `VideoDownloader` | `download/ytdlp` |
 | Gemini | `ContentAnalyzer` | `analysis` |
 | Telegram | `ResultSender` | `telegram` |
 
 - Provider SDK types never leave their adapter package.
-- Only the `download` package may start an external process.
+- Only the `download/ytdlp` package may start an external process.
 - Tests never reach Instagram, Gemini or Telegram. Use fakes, WireMock or a stub
   script that pretends to be yt-dlp.
 
@@ -33,6 +33,8 @@ paths:
 |---|---|
 | `api/<resource>` | controller, mapper and DTOs of one resource, e.g. `api/reel` |
 | `api` | only what every resource shares, e.g. `PageResponse` |
+| `download` | download worker, spacing between reels, saving the outcome |
+| `download/ytdlp` | everything that knows about yt-dlp; depends only on the domain |
 | `shared/exception` | `AppException`, error codes, `GlobalExceptionHandler`, `ErrorResponse` |
 | `shared/tracing` | request identifier for logs and error responses |
 | `security` | authentication filters and their properties |
@@ -73,7 +75,21 @@ does; every other type uses the common result and the common formatter.
 - Build the Instagram address from a validated shortcode. Never pass user text.
 - Pin yt-dlp and its dependencies with hashes in `deploy/ytdlp/requirements.txt`.
   Edit `requirements.in`, then regenerate the file.
+- A child process gets only the variables listed in `ProcessRunner`. Our token and
+  database password never reach it.
+- yt-dlp reports the cause only as text. After every version bump compare its
+  messages with `YtDlpErrorClassifierTest`.
+- CI runs the application with `REELS_DOWNLOAD_ENABLED=false`.
 - Never commit cookies, downloaded videos or the Meta export.
+
+## Failures and the queue
+
+- An expected failure is a `DownloadResult.Failure` value. What happens next is
+  decided in one place, `DownloadFailurePolicy`.
+- No failure may keep one reel at the head of the queue forever. If a reel returns
+  without using an attempt, something else has to limit the number of returns.
+- A worker that takes longer than a few seconds gets its own scheduler. The shared one
+  runs every `fixedDelay` task on a single thread.
 
 ## What enforces what
 
@@ -81,6 +97,7 @@ does; every other type uses the common result and the common formatter.
 |---|---|
 | no Spring, Jackson or SDK in the domain | `bannedDependencies` in `reels-domain`, `ArchitectureTest` |
 | SDKs and processes only in their adapter | `ArchitectureTest` |
+| `download/ytdlp` depends only on the domain | `ArchitectureTest` |
 | content of `config`, `shared` and `shared/exception` | `ArchitectureTest` |
 | one exception class | `ArchitectureTest` |
 | content type only from the dictionary | foreign key in `reel` |
