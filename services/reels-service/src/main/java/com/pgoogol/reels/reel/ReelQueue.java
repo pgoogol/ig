@@ -3,12 +3,14 @@ package com.pgoogol.reels.reel;
 import com.pgoogol.reels.domain.model.ReelSource;
 import com.pgoogol.reels.domain.model.ReelStatus;
 import com.pgoogol.reels.domain.model.WorkerStep;
+import com.pgoogol.reels.domain.retry.RetryPolicy;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,9 +18,12 @@ import org.springframework.transaction.annotation.Transactional;
  * Kolejka na tabeli {@code reel}. Transakcja obejmuje tylko zmianę stanu, a praca
  * nad rolką dzieje się już poza nią: połączenie z bazą nie czeka na Instagram.
  */
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class ReelQueue {
+
+    private static final Duration PAUSE = Duration.ofMinutes(30);
 
     private final ReelRepository reelRepository;
     private final WorkerPauseRepository workerPauseRepository;
@@ -54,6 +59,32 @@ public class ReelQueue {
         long started = reelRepository.countBySourceAndDownloadStartedAtAfter(
             ReelSource.META_EXPORT, dayAgo);
         return started < properties.dailyImportLimit();
+    }
+
+    /** Nieudana próba. Po ostatniej rolka zostaje w FAILED. */
+    @Transactional
+    public void retryLater(Reel reel, WorkerStep step, RetryPolicy retries, String reason) {
+
+        Instant now = clock.instant();
+        int failedAttempts = reel.getAttempts() + 1;
+        Optional<Duration> delay = retries.delayAfter(failedAttempts);
+        if (delay.isEmpty()) {
+
+            reel.fail(reason, now);
+            return;
+        }
+        Instant attemptAt = now.plus(delay.get());
+        reel.retryLater(step, reason, attemptAt, now);
+    }
+
+    /** Zatrzymuje cały krok, bo następna rolka skończyłaby tak samo. */
+    @Transactional
+    public void pause(WorkerStep step, String reason) {
+
+        Instant now = clock.instant();
+        Instant until = now.plus(PAUSE);
+        workerPauseRepository.save(new WorkerPause(step, until, reason));
+        log.warn("Krok {} wstrzymany do {}: {}", step, until, reason);
     }
 
     /**

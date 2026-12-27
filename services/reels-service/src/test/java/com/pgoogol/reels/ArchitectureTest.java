@@ -17,6 +17,8 @@ import com.tngtech.archunit.lang.ArchRule;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -72,11 +74,11 @@ class ArchitectureTest {
     }
 
     @Test
-    @DisplayName("SDK Gemini zna tylko pakiet analysis")
-    void geminiSdk_isUsedOnlyInAnalysis() {
+    @DisplayName("SDK Gemini zna tylko jego adapter")
+    void geminiSdk_isUsedOnlyInGeminiAdapter() {
 
         // when / then
-        onlyPackageMayUse("analysis", "com.google.genai..").check(classesUnderTest);
+        onlyPackageMayUse("analysis.gemini", "com.google.genai..").check(classesUnderTest);
     }
 
     @Test
@@ -102,17 +104,19 @@ class ArchitectureTest {
         rule.check(classesUnderTest);
     }
 
-    @Test
-    @DisplayName("adapter yt-dlp zna tylko domenę")
-    void ytDlpAdapter_dependsOnlyOnDomain() {
+    @ParameterizedTest
+    @DisplayName("adapter zna tylko domenę")
+    @ValueSource(strings = {"download.ytdlp", "analysis.gemini"})
+    void adapter_dependsOnlyOnDomain(String adapterPackage) {
 
         // given
+        String adapter = BASE + "." + adapterPackage + "..";
         DescribedPredicate<JavaClass> restOfService = resideInAPackage(BASE + "..")
-            .and(resideOutsideOfPackages(BASE + ".download.ytdlp..", DOMAIN));
+            .and(resideOutsideOfPackages(adapter, DOMAIN));
         ArchRule rule = noClasses()
-            .that().resideInAPackage(BASE + ".download.ytdlp..")
+            .that().resideInAPackage(adapter)
             .should().dependOnClassesThat(restOfService)
-            .because("wymiana yt-dlp na inne źródło nie może ruszyć kolejki ani workera");
+            .because("wymiana dostawcy nie może ruszyć kolejki ani workera");
 
         // when / then
         rule.check(classesUnderTest);

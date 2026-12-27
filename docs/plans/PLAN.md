@@ -2,7 +2,7 @@
 
 ## Context
 
-Wysyłasz botowi link do rolki i po kilku minutach dostajesz po polsku przepis albo streszczenie. Budujemy część 1 z dokumentu (Spring Boot, PostgreSQL, Gemini, Telegram) i dokładamy widok webowy. Docelowo aplikacja działa na Oracle Cloud za 0 zł. Część 2 (AWS) zostaje odłożona.
+Wysyłasz botowi link do rolki i po kilku minutach dostajesz notatkę po polsku. Rolka może być o czymkolwiek, a przepis to tylko jeden z tematów. Budujemy część 1 z dokumentu (Spring Boot, PostgreSQL, Gemini, Telegram) i dokładamy widok webowy. Docelowo aplikacja działa na Oracle Cloud za 0 zł. Część 2 (AWS) zostaje odłożona.
 
 Ten plan zastępuje twój plan z 6 grudnia. Jeden etap to jedna gałąź i jeden PR, a po każdym PR czekam na twój merge.
 
@@ -98,7 +98,7 @@ Porty w domenie: `VideoDownloader`, `ContentAnalyzer`, `ResultSender`. Wyniki kr
 2. `V1__schemat_bazowy.sql`:
    - tabela `reel` z kolumnami z dokumentu, a do tego `claimed_at`, `version`, `analysis_model` i `prompt_version`
    - indeks `(status, next_attempt_at)`, unikalny `shortcode`
-   - słownik `content_type` (`code`, `name`), do którego odwołuje się rolka. Nowy typ materiału to nowy wiersz
+   - słownik `content_type` (`code`, `name`), do którego odwołuje się rolka. Etap 3 go usuwa, bo typ nazywa model
    - tabela `worker_pause` (`worker`, `paused_until`, `reason`), żeby przerwa po blokadzie przetrwała restart
 3. Domena: `ReelStatus`, `ReelSource`, `RetryPolicy` (odstępy i liczba prób), `ShortcodeParser` dla `/reel/`, `/reels/`, `/p/`, `/tv/`, linków z nazwą użytkownika i z parametrami.
 4. Encja `Reel` i `ReelRepository` (JPA). Natywny SQL tylko dla `FOR UPDATE SKIP LOCKED` i `ON CONFLICT DO NOTHING`.
@@ -149,16 +149,24 @@ Porty w domenie: `VideoDownloader`, `ContentAnalyzer`, `ResultSender`. Wyniki kr
 
 **Gałąź:** `etap-3-analiza`
 
-1. Domena: `AnalysisResult`, `Recipe`, `Ingredient`, `Tip`, `Workout` według schematu z dokumentu. Dla typu OTHER Gemini podaje też `suggestedType`, czyli krótką nazwę rodzaju materiału. Po 10–20 rolkach w etapie 4 i po imporcie w etapie 6 zobaczymy, jakie nazwy się powtarzają, i dopiszemy je do słownika. Własną klasę ma tylko typ z własnymi polami.
-2. Port `ContentAnalyzer` zwraca `AnalysisOutcome`: `Analyzed`, `InvalidResponse`, `Transient` albo `DailyLimitReached`.
-3. `GeminiAnalyzer` na SDK `google-genai`: wysyła plik przez Files API, czeka na gotowość, prosi o JSON według schematu, sprawdza odpowiedź i usuwa plik także po błędzie. Całość w 5 minut.
-4. Prompt w `resources/llm/reel-analysis/v1/`, wersja w konfiguracji. Listę dozwolonych typów bierze ze słownika `content_type`. Opis rolki trafia do promptu jako dane, nie instrukcje.
-5. `AnalysisWorker` w tych samych trzech krokach co `DownloadWorker`. 429 i 5xx: po 1 min, 10 min i 1 h. Zły JSON: jedno ponowienie. Dzienny limit wstrzymuje cały worker do północy czasu pacyficznego, żeby kolejne rolki nie traciły prób.
-6. `RecipeFormatter` i wspólny formatter dla reszty. Endpoint `GET /reels/api/v1/reels/{shortcode}/markdown`.
+1. Domena: `AnalysisResult` ma jeden kształt dla każdego tematu: tytuł, podsumowanie, sekcje, braki, tagi i typ. Sekcję (`NoteSection`) tworzą nagłówek i lista punktów albo kroków, a dobiera je model: przepis dostaje składniki i przygotowanie, trening ćwiczenia, podróż miejsca i koszty. Żaden temat nie ma własnej klasy ani układu.
+2. Port `ContentAnalyzer` zwraca `AnalysisOutcome`: `Analyzed`, `Transient` albo `ServiceUnavailable`. Jeden typ to jedna reakcja.
+3. `GeminiAnalyzer` na SDK `google-genai` i Interactions API: wysyła film przez Files API, czeka, aż Google go przetworzy, prosi o JSON według schematu, sprawdza odpowiedź i kasuje film, także po błędzie. Jedno zapytanie trwa najwyżej 5 minut.
+4. Prompt w `resources/llm/reel-analysis/v1/`, wersja w konfiguracji. Instrukcja i schemat są stałe. Opis rolki, kolekcja i dotychczasowe typy idą obok filmu jako JSON, więc to dane, nie instrukcje.
+5. `AnalysisWorker` w tych samych trzech krokach co `DownloadWorker`, a `AnalysisOutcomeService` zapisuje wynik:
 
-**Testy:** WireMock dla każdego błędu, sprawdzanie schematu, formattery na przykładowych wynikach, usuwanie pliku po błędzie.
+   | Wynik | Kiedy | Co się dzieje |
+   |---|---|---|
+   | `Analyzed` | odpowiedź pasuje do schematu | notatka w bazie, ANALYZED |
+   | `Transient` | przeciążenie, limit na minutę, timeout, zły JSON, odmowa z powodu treści | ponowienie po 1 min, 10 min, 1 h i 24 h, potem FAILED |
+   | `ServiceUnavailable` | dzienny limit, zły klucz albo model, brak sieci | analiza staje na 30 min, rolka nie traci próby |
 
-**Sprawdzasz:** trzy przepisy mają składniki, kroki i `missingInfo`. Pokazuję ci te same rolki z `gemini-3.8-flash` i `gemini-3.5-flash-lite`, a ty wybierasz domyślny model. Oba mają darmowy tier, a dzienny limit odczytasz w AI Studio.
+6. Typ materiału to zwykły tekst, który nadaje model, np. Przepis albo Podróże. Najpierw nazywa temat, a potem sprawdza, czy mają go już wcześniejsze rolki. `V3__typ_nadaje_model.sql` usuwa słownik, więc nowy temat nie wymaga migracji.
+7. `MarkdownFormatter`: jeden układ dla wszystkich notatek. Endpoint `GET /reels/api/v1/reels/{shortcode}/markdown`.
+
+**Testy:** WireMock dla każdego błędu, zgodność schematu z klasami, formatter na przykładowych wynikach, kasowanie filmu po błędzie.
+
+**Sprawdzasz:** rolki z kilku różnych tematów dają notatki, z których da się skorzystać bez oglądania filmu, a `missingInfo` mówi, czego w nich brakuje. Porównuję te same rolki w `gemini-helium` i `gemini-3.5-flash-lite`, a ty wybierasz domyślny model. Oba mają darmowy tier.
 
 ## Etap 4: bot Telegram (MVP)
 
@@ -170,25 +178,27 @@ Porty w domenie: `VideoDownloader`, `ContentAnalyzer`, `ResultSender`. Wyniki kr
 4. `NotificationWorker`: wysyła gotowe i nieudane rolki z pustym `notified_at` i ustawia go po wysyłce. Importu nie wysyła. Nieudaną wysyłkę ponawia bez nowej analizy.
 5. Alarmy w czacie, po jednym na zdarzenie: blokada Instagrama, zła konfiguracja, wyczerpany limit Gemini.
 6. Komenda `/status`: długość kolejki, przerwy, dzisiejsze pobrania.
+7. Przeciążenie Gemini (503) wstrzymuje całą analizę na 30 minut, tak jak dzienny limit, zamiast ponawiać każdą rolkę osobno. W próbie z etapu 3 pięć czekających rolek zużyło w cztery minuty 9 z 20 dziennych zapytań i nie dostało żadnej notatki. Koszt zmiany: w spokojnych godzinach pojedyncza odmowa opóźni notatkę o 30 minut zamiast o minutę.
 
-**Testy:** obcy czat, podział długiej wiadomości, znaki specjalne w przepisie, brak podwójnej wysyłki po restarcie.
+**Testy:** obcy czat, podział długiej wiadomości, znaki specjalne w notatce, brak podwójnej wysyłki po restarcie.
 
-**Sprawdzasz:** link z telefonu wraca jako przepis i plik. Potem przepuszczasz 10–20 rolek i poprawiamy prompt.
+**Sprawdzasz:** link z telefonu wraca jako notatka i plik. Potem przepuszczasz 10–20 rolek z różnych tematów i poprawiamy prompt.
 
 ## Etap 5: widok webowy
 
 **Gałąź:** `etap-5-web`
 
 1. Backend:
-   - migracja `wyszukiwanie`: kolumna `search_text` bez wielkich liter i polskich znaków, więc „zurek" znajdzie „żurek". Zawiera tytuł, składniki, tagi, opis i autora
-   - parametr `q` na liście, `GET …/{shortcode}/video` z przewijaniem (Range), `POST …/{shortcode}/retry`, `GET /reels/api/v1/queue`, `GET /reels/api/v1/content-types` z nazwami do filtra
+   - migracja `wyszukiwanie`: kolumna `search_text` bez wielkich liter i polskich znaków, więc „zurek" znajdzie „żurek". Zawiera tytuł, podsumowanie, treść sekcji, tagi, opis i autora
+   - wynik analizy w `GET …/{shortcode}` i tytuł notatki na liście
+   - parametr `q` na liście, `GET …/{shortcode}/video` z przewijaniem (Range), `POST …/{shortcode}/retry`, `GET /reels/api/v1/queue`, `GET /reels/api/v1/content-types` z typami, które mają już swoje rolki
    - logowanie jednym hasłem: skrót BCrypt w zmiennej środowiskowej, sesja, CSRF, blokada po serii błędnych prób. Token Bearer zostaje dla rozszerzenia
 2. Front, `apps/web/src/features/reels`: typy z kontraktu, TanStack Query, `react-hook-form` z `zod`.
 
    | Ekran | Zawartość |
    |---|---|
    | Lista | wyszukiwarka, filtry po typie, kolekcji, źródle i statusie, stronicowanie, stan w adresie |
-   | Rolka | przepis, braki, odtwarzacz wideo, link do IG, pobranie `.md` |
+   | Rolka | notatka z sekcjami, braki, odtwarzacz wideo, link do IG, pobranie `.md` |
    | Kolejka | co czeka i dlaczego, błędy z przyciskiem „Ponów", przerwy workerów |
    | Dodaj | pole na jeden albo wiele linków |
 
@@ -196,7 +206,7 @@ Porty w domenie: `VideoDownloader`, `ContentAnalyzer`, `ResultSender`. Wyniki kr
 
 **Testy:** Vitest i MSW, logowanie i CSRF, Range, wyszukiwanie z polskimi znakami, Playwright przez logowanie, listę i rolkę.
 
-**Sprawdzasz:** znajdujesz przepis po składniku na komputerze i na telefonie w tej samej sieci. Bez logowania nic nie widać.
+**Sprawdzasz:** znajdujesz notatkę po słowie z jej treści, np. składniku albo nazwie miasta, na komputerze i na telefonie w tej samej sieci. Bez logowania nic nie widać.
 
 ## Etap 6: import eksportu Meta
 
@@ -206,6 +216,9 @@ Porty w domenie: `VideoDownloader`, `ContentAnalyzer`, `ResultSender`. Wyniki kr
 2. `MetaExportParser` w domenie: zapisane posty i kolekcje, z limitem rozmiaru i liczby plików w archiwum.
 3. `POST /reels/api/v1/imports/meta` z parametrem `collections` i formularz w widoku: wgranie, wybór kolekcji, podsumowanie.
 4. Bot wysyła liczbę dodanych i pominiętych.
+5. Osobny dzienny limit analiz z importu, tak jak przy pobieraniu. Bez niego zaległe rolki zużyją rano całą darmową pulę Gemini i nowy link z bota poczeka do następnego dnia.
+
+**Do decyzji przed etapem:** przy 20 darmowych zapytaniach dziennie 300 zaległych rolek zajmie ponad dwa tygodnie. Szybciej będzie na płatnym tierze, gdzie rolka kosztuje ok. 0,035 $ w Helium i 0,007 $ we Flash-Lite. Za darmo pomoże drugi model, bo Helium i 3.8 Flash mają osobne limity. Flash-Lite gubi treść rolek, w których nikt nie mówi.
 
 **Testy:** próbka eksportu, duplikaty, wybrane kolekcje, uszkodzony i zbyt duży ZIP.
 
@@ -226,7 +239,7 @@ Porty w domenie: `VideoDownloader`, `ContentAnalyzer`, `ResultSender`. Wyniki kr
 
 **Testy:** start całego zestawu z `compose.yaml` w CI, Caddy nie przepuszcza `/actuator`, odtworzenie bazy z kopii.
 
-**Sprawdzasz:** bot i widok działają przy wyłączonym komputerze (pobieranie też, o ile nie idzie przez exit node na tym komputerze). Stare przepisy są na miejscu, a serwer wstaje sam po restarcie.
+**Sprawdzasz:** bot i widok działają przy wyłączonym komputerze (pobieranie też, o ile nie idzie przez exit node na tym komputerze). Stare notatki są na miejscu, a serwer wstaje sam po restarcie.
 
 ## Etap 8: rozszerzenie Chrome
 
@@ -263,7 +276,7 @@ Sekrety wpisujesz sam do `.env`. Nie wklejaj ich do czatu.
 
 ## Poza zakresem
 
-Wariant AWS, Kafka, wielu użytkowników oraz przekazywanie przepisów do `kitchen-service` w archonie. To ostatnie ma sens jako osobne zadanie, gdy oba serwisy będą gotowe.
+Wariant AWS, Kafka, wielu użytkowników oraz przekazywanie przepisów do `kitchen-service` w archonie. To ostatnie ma sens jako osobne zadanie, gdy oba serwisy będą gotowe. Składnik jest w notatce linią tekstu, więc ilości i jednostki trzeba będzie z niej wyjąć.
 
 ## Wyniki etapu 0 (22.12.2026)
 
@@ -280,7 +293,7 @@ Wariant AWS, Kafka, wielu użytkowników oraz przekazywanie przepisów do `kitch
 - Polityka „5 min, 30 min, 2 h" oznacza pierwszą próbę i trzy ponowienia. Czwarta porażka daje FAILED.
 - Rolka bez odbiorcy przejmuje czat także wtedy, gdy już się przetwarza, więc wynik wróci do bota.
 - Do ustalenia w etapie 6: ponowny import tego samego ZIP-a wrzuci do kolejki wszystkie rolki w FAILED, także usunięte.
-- Typ materiału jest kodem ze słownika w bazie, a nie enumem. Nowy typ nie wymaga zmiany w kodzie ani w kontrakcie.
+- Typ materiału jest kodem ze słownika w bazie, a nie enumem. Nowy typ nie wymaga zmiany w kodzie ani w kontrakcie. Etap 3 poszedł dalej i usunął także słownik.
 - Zostajemy przy tokenie Bearer: jest jeden użytkownik, więc OAuth2 wymagałby serwera tożsamości bez żadnej korzyści. Token zna tylko konsola i rozszerzenie. Przeglądarka w etapie 5 dostanie sesję w ciasteczku `HttpOnly`.
 
 ## Wyniki etapu 2 (27.12.2026)
@@ -294,3 +307,19 @@ Wariant AWS, Kafka, wielu użytkowników oraz przekazywanie przepisów do `kitch
 - Z karuzeli bierzemy tylko pierwszy element. Gdy jest nim zdjęcie, rolka trafia do FAILED, nawet jeśli dalej jest film.
 - Proxy, które przyjmuje połączenie i milczy, daje zwykły timeout, więc rolka traci próbę. W etapie 7 trzeba sprawdzić, czy tak samo zachowuje się wyłączony exit node.
 - Nadal nie sprawdziliśmy pobierania z Oracle ani przez exit node w domu.
+
+## Wyniki etapu 3 (27.12.2026)
+
+- Pierwsza wersja była skrojona pod przepisy: miały własne klasy i układ, a reszta tematów dostawała ogólny. Po przeglądzie notatka ma jeden kształt, sekcje dobiera model i on też nazywa typ. Składnik jest teraz linią tekstu, np. „mąka pszenna: 400 g".
+- Nowy układ sprawdziliśmy na dwunastu publicznych rolkach: cztery z kuchni, trening bez słów, zestaw ćwiczeń, lawenda, sprzątanie cytryną, porządki, pranie w hotelu, zapowiedź filmu o wilkach i pływanie na desce SUP. Siedem z nich przeszło w Compose całą drogę od linku do notatki.
+- W rolkach bez słów treść widać tylko w obrazie. Dopóki prompt tego nie mówił, trening wracał bez nazw ćwiczeń. `gemini-3.8-flash` opisuje je teraz zgodnie z filmem, a `gemini-3.5-flash-lite` nadal je gubi.
+- Model najpierw nazywa temat, a dopiero potem szuka go wśród znanych typów. W odwrotnej kolejności naciągał pierwsze typy i lawenda trafiała do „Dom" zamiast do „Ogród".
+- Domyślny model to na razie `gemini-helium`, najnowszy z darmowym tierem. Google wydał Gemini 4 już po ułożeniu planu, więc zastąpił w porównaniu `gemini-3.8-flash`. `gemini-3.5-flash-lite` odpowiada w 3–9 sekund, ale zgubił też całe nadzienie ciastek i nie zgłosił braków.
+- Helium pracuje na poziomie myślenia `low`. Domyślny poziom dał prawie taką samą notatkę po 203 sekundach zamiast 27.
+- Rozmawiamy z Gemini przez Interactions API, bo Google uznaje już `generateContent` za starszą drogę.
+- Darmowy tier daje 20 zapytań dziennie, osobno dla Helium, 3.8 Flash i 3.6 Flash, a odmowy też się liczą. Pula wraca o 9:00. Prawdziwy dzienny limit ma ten sam kod co limit na minutę, inaczej niż podaje dokumentacja, więc rozpoznajemy go po treści.
+- Darmowe modele bywają przeciążone. Po południu Helium odrzucił 4 z 16 zapytań, a wieczorem 3.8 Flash odrzucił 15 z 18. Stąd dodatkowe ponowienie po dobie i zmiana zapisana w etapie 4.
+- Po dziennym limicie analiza próbuje co 30 minut, zamiast czekać do północy czasu pacyficznego. Kosztuje to jedną próbną wysyłkę filmu na pół godziny, ale po zmianie modelu albo klucza praca rusza sama.
+- Zabicie aplikacji w trakcie analizy nie gubi rolki. Film zostaje wtedy na serwerach Google i znika po 48 godzinach.
+- Próba na obciążonym komputerze znalazła błąd z etapu 2: wyjście yt-dlp było zamykane, zanim je doczytaliśmy, i pobieranie stawało na 30 minut. Poprawione, z testem.
+- `.dockerignore` pomija pliki `.md`, więc prompt leży w `prompt.txt`.

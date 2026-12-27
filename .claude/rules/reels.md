@@ -19,7 +19,7 @@ paths:
 | System | Port in `reels-domain` | Adapter package in `reels-service` |
 |---|---|---|
 | Instagram (yt-dlp) | `VideoDownloader` | `download/ytdlp` |
-| Gemini | `ContentAnalyzer` | `analysis` |
+| Gemini | `ContentAnalyzer` | `analysis/gemini` |
 | Telegram | `ResultSender` | `telegram` |
 
 - Provider SDK types never leave their adapter package.
@@ -35,6 +35,9 @@ paths:
 | `api` | only what every resource shares, e.g. `PageResponse` |
 | `download` | download worker, saving the outcome |
 | `download/ytdlp` | everything that knows about yt-dlp; depends only on the domain |
+| `analysis` | analysis worker, saving the outcome |
+| `analysis/gemini` | everything that knows about Gemini; depends only on the domain |
+| `reel` | the reel, its queue and repositories |
 | `shared/exception` | `AppException`, error codes, `GlobalExceptionHandler`, `ErrorResponse` |
 | `shared/tracing` | request identifier for logs and error responses |
 | `security` | authentication filters and their properties |
@@ -54,12 +57,17 @@ class with a coin toss. `shared` depends on no other package of the service.
 - In the API contract every error response has its own example with the code it
   really returns.
 
-## Adding a content type
+## Any topic, one note
 
-Types live in the `content_type` table. In Java and in the contract a type is a plain
-string holding a code from that table, never an enum. A new type is a new row in a
-Flyway migration. Write code for it only when it has fields of its own, as a recipe
-does; every other type uses the common result and the common formatter.
+A reel can be about anything, and a recipe is only one of the topics. Every note has the
+same shape: title, summary, sections, missing information, tags. The model picks the
+sections, so a workout gets exercises and a trip gets places and costs.
+
+- No class, field, schema property or layout may serve a single topic. When notes on one
+  topic come out poor, improve the prompt in words that fit the others too.
+- `type` is plain text named by the model. It sees the types of earlier reels and reuses
+  one that fits. No list of types exists in the code, the contract or the database.
+- Take examples in tests, in the contract and in the prompt from different topics.
 
 ## Which tests need the database
 
@@ -77,10 +85,34 @@ does; every other type uses the common result and the common formatter.
   Edit `requirements.in`, then regenerate the file.
 - A child process gets only the variables listed in `ProcessRunner`. Our token and
   database password never reach it.
+- Kill only a process that is still running. On Linux `destroyForcibly()` closes the
+  streams of a finished one too, and a loaded machine may still be reading them.
 - yt-dlp reports the cause only as text. After every version bump compare its
   messages with `YtDlpErrorClassifierTest`.
 - CI runs the application with `REELS_SCHEDULING_ENABLED=false`.
 - Never commit cookies, downloaded videos or the Meta export.
+
+## Asking Gemini
+
+- The prompt and the response schema live in `llm/reel-analysis/<version>/`. The version
+  is saved with every note. Once users have notes made with it, change the prompt by
+  adding a new directory.
+- The instruction and the schema are constant. What differs between reels, the caption, the
+  collection and the types used so far, goes next to the video as JSON, and the
+  instruction calls it data. Never paste a caption into the instruction.
+- In the schema every field is required. A missing value is `null`, never a missing
+  field. Field names match the records in `reels-domain`.
+- Every question deletes its video from Google, also after an error, and sets
+  `store=false`.
+- The SDK makes one attempt and only the queue retries. A refused request counts towards
+  the daily limit too, and on the free tier that was 20 a day for `gemini-helium`.
+- Do not trust the documented error codes. The daily and the per-minute limit share one
+  code and differ only in the message. Check a new case against the real API.
+- Set no `temperature` or `top_p`. Current models ignore them.
+- Tests check the code, not the answers. After changing the model, the prompt or the
+  schema, try them on real reels from several topics, including one where nobody speaks.
+- `.dockerignore` leaves out every `.md` file, so nothing the application reads may have
+  that extension.
 
 ## Workers
 
@@ -88,10 +120,12 @@ does; every other type uses the common result and the common formatter.
   the outcome. The outcome service decides what happens after a failure.
 - **One result type per reaction.** Causes that end the same way share a type and
   differ only in `reason`.
-- One retry schedule and one pause length per worker. Add another only after the first
+- One retry schedule per worker and one pause length for all of them. `ReelQueue` applies
+  both, so an outcome service only chooses the reaction. Add another only after the first
   one has failed on real reels.
 - No failure may keep one reel at the head of the queue forever. A reel returns without
-  using an attempt only when the cause lies outside it: network, proxy, disk, settings.
+  using an attempt only when the cause lies outside it: network, proxy, disk, settings,
+  a daily limit.
 - Ask the table before you keep a list in memory. The three latest downloads show
   whether Instagram blocks us, also after a restart.
 - All `@Scheduled` methods share `taskScheduler`. Keep its pool larger than the number
@@ -103,9 +137,9 @@ does; every other type uses the common result and the common formatter.
 |---|---|
 | no Spring, Jackson or SDK in the domain | `bannedDependencies` in `reels-domain`, `ArchitectureTest` |
 | SDKs and processes only in their adapter | `ArchitectureTest` |
-| `download/ytdlp` depends only on the domain | `ArchitectureTest` |
+| `download/ytdlp` and `analysis/gemini` depend only on the domain | `ArchitectureTest` |
+| the response schema has the fields of the domain records | `AnalysisPromptTest` |
 | content of `config`, `shared` and `shared/exception` | `ArchitectureTest` |
 | one exception class | `ArchitectureTest` |
-| content type only from the dictionary | foreign key in `reel` |
 | pinned yt-dlp | `pip --require-hashes` in the image build |
 | no cookies, videos or exports | `.gitignore` |

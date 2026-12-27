@@ -1,8 +1,9 @@
 # CLAUDE.md — reels
 
-Serwis zamienia rolki z Instagrama w przepisy i streszczenia po polsku. Link
-wchodzi botem Telegram, importem eksportu Meta albo rozszerzeniem Chrome. yt-dlp
-pobiera wideo, Gemini je analizuje, wynik wraca do czatu i do widoku webowego.
+Serwis zamienia rolki z Instagrama w notatki po polsku, na każdy temat: od przepisu
+i treningu po podróże i remont. Link wchodzi botem Telegram, importem eksportu Meta albo
+rozszerzeniem Chrome. yt-dlp pobiera wideo, Gemini je analizuje, wynik wraca do czatu
+i do widoku webowego.
 
 Plan z podziałem na etapy: [`docs/plans/PLAN.md`](docs/plans/PLAN.md). Jeden etap
 to jedna gałąź i jeden PR.
@@ -27,6 +28,7 @@ to jedna gałąź i jeden PR.
 | Sama baza | `docker compose -f deploy/compose/docker-compose.yml up -d postgres` |
 | Serwis na hoście | `./mvnw -pl services/reels-domain -am -DskipTests install`, potem `./mvnw -pl services/reels-service spring-boot:run -Dspring-boot.run.profiles=local` |
 | Stan pobierania | `curl -H "Authorization: Bearer $REELS_API_TOKEN" http://localhost:8083/actuator/health` |
+| Notatka z rolki | `curl -H "Authorization: Bearer $REELS_API_TOKEN" http://localhost:8083/reels/api/v1/reels/<kod>/markdown` |
 | Obraz z samym yt-dlp | `docker build --target ytdlp -t reels-ytdlp -f services/reels-service/Dockerfile .` |
 | Próba pobrania | `docker run --rm -v "$PWD/links.txt:/links.txt:ro" reels-ytdlp probe /links.txt` |
 

@@ -7,6 +7,8 @@ public class ExceptionMessageConstants {
 
     public static final String REEL_NOT_FOUND = "Nie ma rolki %s";
 
+    public static final String REEL_NOT_ANALYZED = "Rolka %s nie ma notatki, jej stan to %s";
+
     public static final String UNAUTHORIZED =
         "Wymagany nagłówek Authorization: Bearer <token>";
 

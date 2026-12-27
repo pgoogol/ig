@@ -20,7 +20,7 @@ paths:
 | System | Port w `reels-domain` | Pakiet adaptera w `reels-service` |
 |---|---|---|
 | Instagram (yt-dlp) | `VideoDownloader` | `download/ytdlp` |
-| Gemini | `ContentAnalyzer` | `analysis` |
+| Gemini | `ContentAnalyzer` | `analysis/gemini` |
 | Telegram | `ResultSender` | `telegram` |
 
 - Typy z SDK dostawcy nie wychodzą poza pakiet swojego adaptera.
@@ -36,6 +36,9 @@ paths:
 | `api` | tylko to, co wspólne dla wszystkich zasobów, np. `PageResponse` |
 | `download` | worker pobierania, zapis wyniku |
 | `download/ytdlp` | wszystko, co wie o yt-dlp; zależy tylko od domeny |
+| `analysis` | worker analizy, zapis wyniku |
+| `analysis/gemini` | wszystko, co wie o Gemini; zależy tylko od domeny |
+| `reel` | rolka, jej kolejka i repozytoria |
 | `shared/exception` | `AppException`, kody błędów, `GlobalExceptionHandler`, `ErrorResponse` |
 | `shared/tracing` | identyfikator żądania do logów i odpowiedzi z błędem |
 | `security` | filtry uwierzytelniania i ich właściwości |
@@ -56,12 +59,18 @@ serwisu.
 - W kontrakcie API każda odpowiedź z błędem ma własny przykład z kodem, który
   naprawdę zwraca.
 
-## Dodawanie typu materiału
+## Każdy temat, jedna notatka
 
-Typy leżą w tabeli `content_type`. W Javie i w kontrakcie typ to zwykły tekst z kodem
-z tej tabeli, nigdy enum. Nowy typ to nowy wiersz w migracji Flyway. Kod dopisujesz
-tylko wtedy, gdy typ ma własne pola, tak jak przepis. Pozostałe korzystają ze
-wspólnego wyniku i wspólnego formattera.
+Rolka może być o czymkolwiek, a przepis to tylko jeden z tematów. Każda notatka ma ten sam
+kształt: tytuł, podsumowanie, sekcje, braki, tagi. Sekcje wybiera model, więc trening
+dostaje ćwiczenia, a podróż miejsca i koszty.
+
+- Żadna klasa, pole, właściwość schematu ani układ nie może służyć jednemu tematowi. Gdy
+  notatki na któryś temat wychodzą słabo, popraw prompt słowami, które pasują też do
+  pozostałych.
+- `type` to zwykły tekst, który nadaje model. Widzi typy wcześniejszych rolek i bierze
+  pasujący. Listy typów nie ma ani w kodzie, ani w kontrakcie, ani w bazie.
+- Przykłady w testach, w kontrakcie i w prompcie bierz z różnych tematów.
 
 ## Które testy potrzebują bazy
 
@@ -80,10 +89,35 @@ wspólnego wyniku i wspólnego formattera.
   `deploy/ytdlp/requirements.txt`. Zmieniaj `requirements.in`, potem wygeneruj plik.
 - Proces potomny dostaje tylko zmienne wypisane w `ProcessRunner`. Nasz token i hasło
   bazy nigdy do niego nie trafiają.
+- Zabijaj tylko proces, który jeszcze działa. Na Linuksie `destroyForcibly()` zamyka
+  strumienie także zakończonemu, a obciążony komputer może je jeszcze czytać.
 - yt-dlp podaje przyczynę tylko w tekście. Po każdej zmianie wersji porównaj jego
   komunikaty z `YtDlpErrorClassifierTest`.
 - CI uruchamia aplikację z `REELS_SCHEDULING_ENABLED=false`.
 - Nie commituj ciasteczek, pobranych filmów ani eksportu Meta.
+
+## Pytanie Gemini
+
+- Prompt i schemat odpowiedzi leżą w `llm/reel-analysis/<wersja>/`. Wersja zapisuje się
+  przy każdej notatce. Gdy użytkownik ma już notatki z danej wersji, zmieniaj prompt
+  przez dodanie nowego katalogu.
+- Instrukcja i schemat są stałe. To, co różni rolki, czyli opis, kolekcja i dotychczasowe
+  typy, idzie obok filmu jako JSON, a instrukcja nazywa to danymi. Nigdy nie wklejaj opisu
+  do instrukcji.
+- W schemacie każde pole jest wymagane. Brak wartości to `null`, a nie brak pola. Nazwy
+  pól są takie jak w rekordach z `reels-domain`.
+- Każde pytanie kasuje swój film z serwerów Google, także po błędzie, i ustawia
+  `store=false`.
+- SDK robi jedną próbę, a ponawia tylko kolejka. Odrzucone zapytanie też zużywa dzienny
+  limit, a na darmowym tierze było to 20 dziennie dla `gemini-helium`.
+- Nie ufaj kodom błędów z dokumentacji. Limit dzienny i na minutę mają ten sam kod, a
+  różnią się tylko treścią. Nowy przypadek sprawdź na prawdziwym API.
+- Nie ustawiaj `temperature` ani `top_p`. Obecne modele je ignorują.
+- Testy sprawdzają kod, a nie odpowiedzi. Po zmianie modelu, promptu albo schematu
+  sprawdź je na prawdziwych rolkach z kilku tematów, w tym na takiej, w której nikt nie
+  mówi.
+- `.dockerignore` pomija wszystkie pliki `.md`, więc nic, co czyta aplikacja, nie może
+  mieć tego rozszerzenia.
 
 ## Workery
 
@@ -91,11 +125,12 @@ wspólnego wyniku i wspólnego formattera.
   wynik. O tym, co dzieje się po niepowodzeniu, decyduje serwis zapisujący wynik.
 - **Jeden typ wyniku na jedną reakcję.** Przyczyny, które kończą się tak samo, mają
   wspólny typ i różnią się tylko polem `reason`.
-- Jeden harmonogram ponowień i jedna długość przerwy na worker. Następne dodaj dopiero
+- Jeden harmonogram ponowień na worker i jedna długość przerwy dla wszystkich. Stosuje je
+  `ReelQueue`, więc serwis zapisujący wynik wybiera tylko reakcję. Następne dodaj dopiero
   wtedy, gdy pierwsze zawiodą na prawdziwych rolkach.
 - Żadne niepowodzenie nie może trzymać jednej rolki na początku kolejki bez końca. Rolka
   wraca bez straty próby tylko wtedy, gdy przyczyna leży poza nią: sieć, proxy, dysk,
-  ustawienia.
+  ustawienia, dzienny limit.
 - Zanim zaczniesz pamiętać listę w aplikacji, zapytaj tabelę. Trzy ostatnie pobrania
   pokazują, czy Instagram nas blokuje, także po restarcie.
 - Wszystkie metody `@Scheduled` korzystają z `taskScheduler`. Jego pula musi być większa
@@ -107,10 +142,10 @@ wspólnego wyniku i wspólnego formattera.
 |---|---|
 | brak Springa, Jacksona i SDK w domenie | `bannedDependencies` w `reels-domain`, `ArchitectureTest` |
 | SDK i procesy tylko w swoim adapterze | `ArchitectureTest` |
-| `download/ytdlp` zależy tylko od domeny | `ArchitectureTest` |
+| `download/ytdlp` i `analysis/gemini` zależą tylko od domeny | `ArchitectureTest` |
+| schemat odpowiedzi ma pola rekordów z domeny | `AnalysisPromptTest` |
 | zawartość `config`, `shared` i `shared/exception` | `ArchitectureTest` |
 | jedna klasa wyjątku | `ArchitectureTest` |
-| typ materiału tylko ze słownika | klucz obcy w `reel` |
 | przypięty yt-dlp | `pip --require-hashes` przy budowie obrazu |
 | brak ciasteczek, filmów i eksportów | `.gitignore` |
 

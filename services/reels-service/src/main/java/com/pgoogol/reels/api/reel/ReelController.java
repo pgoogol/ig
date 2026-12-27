@@ -59,4 +59,10 @@ public class ReelController {
         Reel reel = reelQueryService.getByShortcode(shortcode);
         return mapper.toResponse(reel);
     }
+
+    @GetMapping(path = "/{shortcode}/markdown", produces = "text/markdown;charset=UTF-8")
+    public String getMarkdown(@PathVariable String shortcode) {
+
+        return reelQueryService.getMarkdown(shortcode);
+    }
 }
