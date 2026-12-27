@@ -22,4 +22,11 @@ public record GeminiProperties(
     @DefaultValue("v1") String promptVersion,
     @DefaultValue("/data/reels") Path directory,
     @DefaultValue("5m") Duration timeout) {
+
+    /** Klucz nie może trafić do logów razem z konfiguracją. */
+    @Override
+    public String toString() {
+
+        return "GeminiProperties[model=%s]".formatted(model);
+    }
 }
