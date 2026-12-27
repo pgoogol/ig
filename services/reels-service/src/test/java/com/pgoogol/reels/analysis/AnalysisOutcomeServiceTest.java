@@ -51,10 +51,10 @@ class AnalysisOutcomeServiceTest {
 
         // given
         working(2);
-        Analyzed recipe = AnalysisFixtures.recipe();
+        Analyzed note = AnalysisFixtures.note();
 
         // when
-        save(recipe);
+        save(note);
 
         // then
         Reel stored = stored();
@@ -63,8 +63,8 @@ class AnalysisOutcomeServiceTest {
             () -> assertThat(stored.getStatus()).isEqualTo(ReelStatus.ANALYZED),
             () -> assertThat(stored.getAttempts()).isZero(),
             () -> assertThat(stored.getClaimedAt()).isNull(),
-            () -> assertThat(analysis.getResult()).isEqualTo(recipe.result()),
-            () -> assertThat(analysis.getContentType()).isEqualTo("RECIPE"),
+            () -> assertThat(analysis.getResult()).isEqualTo(note.result()),
+            () -> assertThat(analysis.getContentType()).isEqualTo("Trening"),
             () -> assertThat(analysis.getModel()).isEqualTo("gemini-test"),
             () -> assertThat(analysis.getPromptVersion()).isEqualTo("v1"));
     }
@@ -77,14 +77,14 @@ class AnalysisOutcomeServiceTest {
         working(0);
 
         // when
-        save(AnalysisFixtures.recipe());
+        save(AnalysisFixtures.note());
 
         // then
-        String ingredient = jdbcClient
-            .sql("select result -> 'recipe' -> 'ingredients' -> 0 ->> 'name' from reel")
+        String exercise = jdbcClient
+            .sql("select result -> 'sections' -> 0 -> 'items' ->> 1 from reel")
             .query(String.class)
             .single();
-        assertThat(ingredient).isEqualTo("mąka");
+        assertThat(exercise).isEqualTo("Żabki: 30 sekund");
     }
 
     @ParameterizedTest(name = "po {0} nieudanych czeka {1}")

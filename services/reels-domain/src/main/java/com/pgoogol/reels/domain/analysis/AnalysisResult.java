@@ -2,33 +2,26 @@ package com.pgoogol.reels.domain.analysis;
 
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 
 /**
- * Notatka z rolki, wspólna dla wszystkich typów. Własne pola ma tylko przepis.
+ * Notatka z rolki, taka sama dla każdego tematu. Sekcje dobiera do treści model, więc
+ * nowy temat nie wymaga zmiany w kodzie.
  *
- * @param type          kod ze słownika typów materiałów
- * @param suggestedType czym jest materiał, którego typu nie ma w słowniku
- * @param points        najważniejsze informacje; w przepisie puste
- * @param confidence    od 0 do 1, według samego modelu
+ * @param type        czym jest materiał, np. Przepis albo Podróże; nazwę nadaje model
+ * @param missingInfo czego rolka nie podaje, np. ilości sosu albo ceny biletu
+ * @param confidence  od 0 do 1, według samego modelu
  */
-public record AnalysisResult(String type, Optional<String> suggestedType, String title,
-                             String summary, List<String> points, List<String> tags,
-                             double confidence, Optional<Recipe> recipe) {
-
-    private static final String RECIPE = "RECIPE";
+public record AnalysisResult(String type, String title, String summary,
+                             List<NoteSection> sections, List<String> missingInfo,
+                             List<String> tags, double confidence) {
 
     public AnalysisResult {
 
         Objects.requireNonNull(type, "type");
         Objects.requireNonNull(title, "title");
         Objects.requireNonNull(summary, "summary");
-        points = List.copyOf(points);
+        sections = List.copyOf(sections);
+        missingInfo = List.copyOf(missingInfo);
         tags = List.copyOf(tags);
-        boolean emptyRecipe = Objects.equals(type, RECIPE) && recipe.isEmpty();
-        if (emptyRecipe) {
-
-            throw new IllegalArgumentException("Przepis bez składników i kroków");
-        }
     }
 }

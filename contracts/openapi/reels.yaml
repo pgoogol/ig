@@ -48,7 +48,7 @@ paths:
       parameters:
         - name: type
           in: query
-          description: Kod ze słownika typów materiałów, np. `RECIPE`. Nieznany kod daje pustą listę.
+          description: Rodzaj materiału, np. `Podróże`. Nieznany typ daje pustą listę.
           schema: { type: string }
         - { name: collection, in: query, schema: { type: string } }
         - { name: status, in: query, schema: { $ref: '#/components/schemas/ReelStatus' } }
@@ -88,7 +88,7 @@ paths:
     get:
       tags: [reels]
       operationId: getReelMarkdown
-      summary: Notatka z rolki, np. przepis
+      summary: Notatka z rolki
       parameters:
         - name: shortcode
           in: path
@@ -97,30 +97,51 @@ paths:
           schema: { type: string }
       responses:
         '200':
-          description: Notatka w Markdownie
+          description: |
+            Notatka w Markdownie. Układ jest zawsze ten sam, a sekcje zależą od tego,
+            o czym jest rolka.
           content:
             text/markdown:
               schema: { type: string }
-              example: |
-                # Kurczak teriyaki
+              examples:
+                travel:
+                  summary: Podróże
+                  value: |
+                    # Tatry w jeden dzień
 
-                Szybki obiad z jednej patelni.
+                    Trasa dla początkujących, około 6 godzin.
 
-                Porcje: 2 · Czas: 25 min
+                    ## Miejsca
 
-                ## Składniki
+                    - Kuźnice: dolna stacja kolejki
 
-                - filet z kurczaka: 400 g
+                    ## Plan dnia
 
-                ## Przygotowanie
+                    1. Wjedź kolejką o 8:00.
+                    2. Zejdź przez Halę Gąsienicową.
 
-                1. Pokrój kurczaka w kostkę.
+                    ## Czego brakuje
 
-                ## Czego brakuje
+                    - cena biletu na kolejkę
 
-                - ilość sosu sojowego
+                    [Rolka na Instagramie](https://www.instagram.com/reel/DehZj9wggt0/)
+                recipe:
+                  summary: Przepis
+                  value: |
+                    # Kurczak teriyaki
 
-                [Rolka na Instagramie](https://www.instagram.com/reel/DehZj9wggt0/)
+                    Obiad z jednej patelni, 2 porcje w 25 minut.
+
+                    ## Składniki
+
+                    - filet z kurczaka: 400 g
+
+                    ## Przygotowanie
+
+                    1. Pokrój kurczaka w kostkę.
+                    2. Smaż 5 minut.
+
+                    [Rolka na Instagramie](https://www.instagram.com/reel/DehZj9wggt0/)
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NoteNotFound' }
 
@@ -251,8 +272,8 @@ components:
         status: { $ref: '#/components/schemas/ReelStatus' }
         contentType:
           type: [string, 'null']
-          description: Kod ze słownika typów materiałów. Typów będzie przybywać.
-          examples: [RECIPE]
+          description: Rodzaj materiału, który nazwała analiza. Lista typów jest otwarta.
+          examples: [Podróże, Przepis]
         author: { type: [string, 'null'] }
         createdAt: { type: string, format: date-time }
 
@@ -285,8 +306,8 @@ components:
         lastError: { type: [string, 'null'] }
         contentType:
           type: [string, 'null']
-          description: Kod ze słownika typów materiałów. Typów będzie przybywać.
-          examples: [RECIPE]
+          description: Rodzaj materiału, który nazwała analiza. Lista typów jest otwarta.
+          examples: [Podróże, Przepis]
         author: { type: [string, 'null'] }
         caption: { type: [string, 'null'] }
         durationSeconds: { type: [integer, 'null'], format: int32 }

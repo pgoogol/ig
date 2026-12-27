@@ -5,9 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertAll;
 
 import com.pgoogol.reels.domain.analysis.AnalysisResult;
-import com.pgoogol.reels.domain.analysis.ContentType;
-import com.pgoogol.reels.domain.analysis.Ingredient;
-import com.pgoogol.reels.domain.analysis.Recipe;
+import com.pgoogol.reels.domain.analysis.NoteSection;
 import java.io.IOException;
 import java.lang.reflect.RecordComponent;
 import java.nio.file.Path;
@@ -25,22 +23,19 @@ class AnalysisPromptTest {
 
     @Test
     @DisplayName("schemat ma te same pola co klasy wyniku i wymaga każdego z nich")
-    void schemaFor_always_matchesDomainRecords() throws Exception {
+    void schema_always_matchesDomainRecords() throws Exception {
 
         // given
         AnalysisPrompt prompt = promptInVersion("v1");
 
         // when
-        JsonNode schema = jsonMapper.valueToTree(
-            prompt.schemaFor(List.of(new ContentType("RECIPE", "Przepis"))));
+        JsonNode schema = jsonMapper.valueToTree(prompt.schema());
 
         // then
-        JsonNode recipe = schema.at("/properties/recipe");
-        JsonNode ingredient = recipe.at("/properties/ingredients/items");
+        JsonNode section = schema.at("/properties/sections/items");
         assertAll(
             () -> assertSchemaDescribes(schema, AnalysisResult.class),
-            () -> assertSchemaDescribes(recipe, Recipe.class),
-            () -> assertSchemaDescribes(ingredient, Ingredient.class));
+            () -> assertSchemaDescribes(section, NoteSection.class));
     }
 
     @Test

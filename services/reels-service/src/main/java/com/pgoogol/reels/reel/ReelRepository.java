@@ -83,6 +83,13 @@ public interface ReelRepository extends JpaRepository<Reel, UUID> {
                              Instant now);
 
     @Query("""
+        select distinct r.analysis.contentType from Reel r
+        where r.analysis.contentType is not null
+        order by r.analysis.contentType
+        """)
+    List<String> findContentTypes();
+
+    @Query("""
         select r from Reel r
         where (:type is null or r.analysis.contentType = :type)
           and (:collection is null or r.collection = :collection)

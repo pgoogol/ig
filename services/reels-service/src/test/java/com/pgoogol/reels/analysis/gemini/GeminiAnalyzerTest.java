@@ -12,9 +12,7 @@ import com.pgoogol.reels.domain.analysis.AnalysisOutcome.ServiceUnavailable;
 import com.pgoogol.reels.domain.analysis.AnalysisOutcome.Transient;
 import com.pgoogol.reels.domain.analysis.AnalysisRequest;
 import com.pgoogol.reels.domain.analysis.AnalysisResult;
-import com.pgoogol.reels.domain.analysis.ContentType;
-import com.pgoogol.reels.domain.analysis.Ingredient;
-import com.pgoogol.reels.domain.analysis.Recipe;
+import com.pgoogol.reels.domain.analysis.NoteSection;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -37,15 +35,15 @@ class GeminiAnalyzerTest {
     private static final FakeGemini GEMINI = new FakeGemini();
 
     private static final AnalysisRequest REQUEST = new AnalysisRequest("DehZj9wggt0.mp4",
-        Optional.of("Mój \"przepis\" 🍝"), Optional.of("Obiady"),
-        List.of(new ContentType("RECIPE", "Przepis"), new ContentType("OTHER", "Inne")));
+        Optional.of("Mój \"plan\" 🏔"), Optional.of("Na weekend"),
+        List.of("Przepis", "Trening"));
 
-    private static final String RECIPE = """
-        {"type": "RECIPE", "suggestedType": null, "title": "Kurczak teriyaki",
-         "summary": "Szybki obiad.", "points": [], "tags": ["obiad"], "confidence": 0.9,
-         "recipe": {"servings": 2, "totalTimeMin": null,
-           "ingredients": [{"name": "kurczak", "amount": "400", "unit": "g", "note": null}],
-           "steps": ["Usmaż kurczaka."], "missingInfo": ["ilość sosu"]}}""";
+    private static final String NOTE = """
+        {"type": "Podróże", "title": "Tatry w jeden dzień", "summary": "Łatwa trasa.",
+         "sections": [
+           {"heading": "Plan dnia", "numbered": true, "items": ["Wjedź kolejką o 8:00."]},
+           {"heading": "Koszty", "numbered": false, "items": ["parking: 40 zł"]}],
+         "missingInfo": ["cena biletu"], "tags": ["góry"], "confidence": 0.9}""";
 
     @TempDir
     private Path directory;
@@ -61,32 +59,30 @@ class GeminiAnalyzerTest {
     }
 
     @Test
-    @DisplayName("odpowiedź modelu staje się notatką z nazwą modelu i wersją promptu")
+    @DisplayName("odpowiedź staje się notatką, także z typem, którego jeszcze nie było")
     void analyze_whenGeminiAnswers_returnsResult() {
 
         // given
-        GEMINI.answers(RECIPE);
+        GEMINI.answers(NOTE);
 
         // when
         AnalysisOutcome outcome = analyzer.analyze(REQUEST);
 
         // then
-        Ingredient chicken = new Ingredient("kurczak", Optional.of("400"), Optional.of("g"),
-            Optional.empty());
-        Recipe recipe = new Recipe(Optional.of(2), Optional.empty(), List.of(chicken),
-            List.of("Usmaż kurczaka."), List.of("ilość sosu"));
-        AnalysisResult result = new AnalysisResult("RECIPE", Optional.empty(), "Kurczak teriyaki",
-            "Szybki obiad.", List.of(), List.of("obiad"), 0.9, Optional.of(recipe));
+        NoteSection plan = new NoteSection("Plan dnia", true, List.of("Wjedź kolejką o 8:00."));
+        NoteSection costs = new NoteSection("Koszty", false, List.of("parking: 40 zł"));
+        AnalysisResult result = new AnalysisResult("Podróże", "Tatry w jeden dzień",
+            "Łatwa trasa.", List.of(plan, costs), List.of("cena biletu"), List.of("góry"), 0.9);
         assertThat(outcome).isEqualTo(new Analyzed(result, "gemini-test", "v1"));
         GEMINI.verifyVideoDeleted();
     }
 
     @Test
-    @DisplayName("model dostaje film, opis jako dane i typy ze słownika, a Google nic nie zapisuje")
+    @DisplayName("model dostaje film, opis i znane typy jako dane, a Google nic nie zapisuje")
     void analyze_whenAsking_sendsVideoContextAndSchema() {
 
         // given
-        GEMINI.answers(RECIPE);
+        GEMINI.answers(NOTE);
 
         // when
         analyzer.analyze(REQUEST);
@@ -101,11 +97,9 @@ class GeminiAnalyzerTest {
             .withRequestBody(matchingJsonPath("$.input[0].uri", containing("files/4sawr82jorrq")))
             .withRequestBody(matchingJsonPath("$.input[0].resolution", equalTo("high")))
             .withRequestBody(matchingJsonPath("$.input[1].text", equalTo("""
-                {"caption":"Mój \\"przepis\\" 🍝","collection":"Obiady"}""")))
-            .withRequestBody(matchingJsonPath("$.response_format.schema.properties.type.enum[0]",
-                equalTo("RECIPE")))
-            .withRequestBody(matchingJsonPath("$.response_format.schema.properties.type.enum[1]",
-                equalTo("OTHER"))));
+                {"caption":"Mój \\"plan\\" 🏔","collection":"Na weekend",\
+                "knownTypes":["Przepis","Trening"]}""")))
+            .withRequestBody(matchingJsonPath("$.response_format.schema.properties.sections")));
     }
 
     @Test
@@ -115,7 +109,7 @@ class GeminiAnalyzerTest {
         // given
         GEMINI.acceptsVideo("PROCESSING");
         GEMINI.reportsVideo("ACTIVE");
-        GEMINI.answers(RECIPE);
+        GEMINI.answers(NOTE);
 
         // when / then
         assertThat(analyzer.analyze(REQUEST)).isInstanceOf(Analyzed.class);
@@ -193,7 +187,7 @@ class GeminiAnalyzerTest {
 
         // given
         GeminiAnalyzer impatient = analyzerFor(GEMINI.baseUrl(), Duration.ofMillis(500));
-        GEMINI.answersAfter(Duration.ofSeconds(2), RECIPE);
+        GEMINI.answersAfter(Duration.ofSeconds(2), NOTE);
 
         // when / then
         assertThat(impatient.analyze(REQUEST))
@@ -204,13 +198,7 @@ class GeminiAnalyzerTest {
     @DisplayName("odpowiedź, której nie da się użyć, zużywa próbę")
     @ValueSource(strings = {
         "to nie jest JSON",
-        "{\"type\": \"RECIPE\"}",
-        """
-            {"type": "RECIPE", "suggestedType": null, "title": "Bez przepisu", "summary": "",
-             "points": [], "tags": [], "confidence": 0.1, "recipe": null}""",
-        """
-            {"type": "DANCE", "suggestedType": null, "title": "Typ spoza słownika", "summary": "",
-             "points": [], "tags": [], "confidence": 0.1, "recipe": null}""",
+        "{\"type\": \"Trening\"}",
         ""
     })
     void analyze_whenAnswerIsUnusable_returnsTransient(String text) {
@@ -228,7 +216,7 @@ class GeminiAnalyzerTest {
     void analyze_whenVideoCannotBeDeleted_keepsResult() {
 
         // given
-        GEMINI.answers(RECIPE);
+        GEMINI.answers(NOTE);
         GEMINI.cannotDeleteVideo();
 
         // when / then

@@ -38,7 +38,7 @@ paths:
 | `download/ytdlp` | wszystko, co wie o yt-dlp; zależy tylko od domeny |
 | `analysis` | worker analizy, zapis wyniku |
 | `analysis/gemini` | wszystko, co wie o Gemini; zależy tylko od domeny |
-| `reel` | rolka, jej kolejka i repozytoria, słownik typów materiałów |
+| `reel` | rolka, jej kolejka i repozytoria |
 | `shared/exception` | `AppException`, kody błędów, `GlobalExceptionHandler`, `ErrorResponse` |
 | `shared/tracing` | identyfikator żądania do logów i odpowiedzi z błędem |
 | `security` | filtry uwierzytelniania i ich właściwości |
@@ -59,12 +59,18 @@ serwisu.
 - W kontrakcie API każda odpowiedź z błędem ma własny przykład z kodem, który
   naprawdę zwraca.
 
-## Dodawanie typu materiału
+## Każdy temat, jedna notatka
 
-Typy leżą w tabeli `content_type`. W Javie i w kontrakcie typ to zwykły tekst z kodem
-z tej tabeli, nigdy enum. Nowy typ to nowy wiersz w migracji Flyway. Kod dopisujesz
-tylko wtedy, gdy typ ma własne pola, tak jak przepis. Pozostałe korzystają ze
-wspólnego wyniku i wspólnego formattera.
+Rolka może być o czymkolwiek, a przepis to tylko jeden z tematów. Każda notatka ma ten sam
+kształt: tytuł, podsumowanie, sekcje, braki, tagi. Sekcje wybiera model, więc trening
+dostaje ćwiczenia, a podróż miejsca i koszty.
+
+- Żadna klasa, pole, właściwość schematu ani układ nie może służyć jednemu tematowi. Gdy
+  notatki na któryś temat wychodzą słabo, popraw prompt słowami, które pasują też do
+  pozostałych.
+- `type` to zwykły tekst, który nadaje model. Widzi typy wcześniejszych rolek i bierze
+  pasujący. Listy typów nie ma ani w kodzie, ani w kontrakcie, ani w bazie.
+- Przykłady w testach, w kontrakcie i w prompcie bierz z różnych tematów.
 
 ## Które testy potrzebują bazy
 
@@ -95,20 +101,21 @@ wspólnego wyniku i wspólnego formattera.
 - Prompt i schemat odpowiedzi leżą w `llm/reel-analysis/<wersja>/`. Wersja zapisuje się
   przy każdej notatce. Gdy użytkownik ma już notatki z danej wersji, zmieniaj prompt
   przez dodanie nowego katalogu.
-- Instrukcja jest stała. To, co różni rolki, czyli opis i kolekcja, idzie obok filmu jako
-  JSON, a instrukcja nazywa to danymi. Nigdy nie wklejaj opisu do instrukcji.
-- Model wybiera tylko spośród typów z `content_type`. Do schematu trafiają jako enum.
+- Instrukcja i schemat są stałe. To, co różni rolki, czyli opis, kolekcja i dotychczasowe
+  typy, idzie obok filmu jako JSON, a instrukcja nazywa to danymi. Nigdy nie wklejaj opisu
+  do instrukcji.
 - W schemacie każde pole jest wymagane. Brak wartości to `null`, a nie brak pola. Nazwy
   pól są takie jak w rekordach z `reels-domain`.
 - Każde pytanie kasuje swój film z serwerów Google, także po błędzie, i ustawia
   `store=false`.
 - SDK robi jedną próbę, a ponawia tylko kolejka. Odrzucone zapytanie też zużywa dzienny
-  limit, a na darmowym tierze było to 20 dziennie dla `gemini-3.6-flash`.
+  limit, a na darmowym tierze było to 20 dziennie dla `gemini-helium`.
 - Nie ufaj kodom błędów z dokumentacji. Limit dzienny i na minutę mają ten sam kod, a
   różnią się tylko treścią. Nowy przypadek sprawdź na prawdziwym API.
 - Nie ustawiaj `temperature` ani `top_p`. Obecne modele je ignorują.
 - Testy sprawdzają kod, a nie odpowiedzi. Po zmianie modelu, promptu albo schematu
-  sprawdź je na prawdziwych rolkach.
+  sprawdź je na prawdziwych rolkach z kilku tematów, w tym na takiej, w której nikt nie
+  mówi.
 - `.dockerignore` pomija wszystkie pliki `.md`, więc nic, co czyta aplikacja, nie może
   mieć tego rozszerzenia.
 
@@ -139,7 +146,6 @@ wspólnego wyniku i wspólnego formattera.
 | schemat odpowiedzi ma pola rekordów z domeny | `AnalysisPromptTest` |
 | zawartość `config`, `shared` i `shared/exception` | `ArchitectureTest` |
 | jedna klasa wyjątku | `ArchitectureTest` |
-| typ materiału tylko ze słownika | klucz obcy w `reel` |
 | przypięty yt-dlp | `pip --require-hashes` przy budowie obrazu |
 | brak ciasteczek, filmów i eksportów | `.gitignore` |
 

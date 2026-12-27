@@ -10,7 +10,6 @@ import static org.mockito.Mockito.when;
 import com.pgoogol.reels.IntegrationTest;
 import com.pgoogol.reels.domain.analysis.AnalysisOutcome.ServiceUnavailable;
 import com.pgoogol.reels.domain.analysis.AnalysisRequest;
-import com.pgoogol.reels.domain.analysis.ContentType;
 import com.pgoogol.reels.domain.model.ReelStatus;
 import com.pgoogol.reels.domain.model.WorkerStep;
 import com.pgoogol.reels.domain.port.ContentAnalyzer;
@@ -59,25 +58,24 @@ class AnalysisWorkerTest {
     }
 
     @Test
-    @DisplayName("Gemini dostaje plik, opis, kolekcję i typy ze słownika")
+    @DisplayName("Gemini dostaje plik, opis, kolekcję i typy wcześniejszych rolek, każdy raz")
     void analyzeNext_whenReelIsDownloaded_analyzesOldest() {
 
         // given
+        reel("workout").status(ReelStatus.ANALYZED).contentType("Trening").insert(jdbcClient);
+        reel("recipe").status(ReelStatus.ANALYZED).contentType("Przepis").insert(jdbcClient);
+        reel("next-recipe").status(ReelStatus.ANALYZED).contentType("Przepis").insert(jdbcClient);
         reel("older-reel").status(ReelStatus.DOWNLOADED).age(Duration.ofHours(1))
-            .caption("Opis").collection("Obiady").insert(jdbcClient);
+            .caption("Opis").collection("Na weekend").insert(jdbcClient);
         reel("newer-reel").status(ReelStatus.DOWNLOADED).insert(jdbcClient);
-        when(contentAnalyzer.analyze(any())).thenReturn(AnalysisFixtures.recipe());
+        when(contentAnalyzer.analyze(any())).thenReturn(AnalysisFixtures.note());
 
         // when
         analysisWorker.analyzeNext();
 
         // then
         verify(contentAnalyzer).analyze(new AnalysisRequest("older-reel.mp4", Optional.of("Opis"),
-            Optional.of("Obiady"), List.of(
-                new ContentType("OTHER", "Inne"),
-                new ContentType("RECIPE", "Przepis"),
-                new ContentType("TIP", "Porada"),
-                new ContentType("WORKOUT", "Trening"))));
+            Optional.of("Na weekend"), List.of("Przepis", "Trening")));
         assertThat(statusOf("older-reel")).isEqualTo(ReelStatus.ANALYZED);
         assertThat(statusOf("newer-reel")).isEqualTo(ReelStatus.DOWNLOADED);
     }
@@ -106,7 +104,7 @@ class AnalysisWorkerTest {
         // given
         reel("some-reel").status(ReelStatus.DOWNLOADED).insert(jdbcClient);
         reelQueue.pause(WorkerStep.DOWNLOAD, "blokada Instagrama");
-        when(contentAnalyzer.analyze(any())).thenReturn(AnalysisFixtures.recipe());
+        when(contentAnalyzer.analyze(any())).thenReturn(AnalysisFixtures.note());
 
         // when
         analysisWorker.analyzeNext();

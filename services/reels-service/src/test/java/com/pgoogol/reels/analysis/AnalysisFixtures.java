@@ -2,10 +2,8 @@ package com.pgoogol.reels.analysis;
 
 import com.pgoogol.reels.domain.analysis.AnalysisOutcome.Analyzed;
 import com.pgoogol.reels.domain.analysis.AnalysisResult;
-import com.pgoogol.reels.domain.analysis.Ingredient;
-import com.pgoogol.reels.domain.analysis.Recipe;
+import com.pgoogol.reels.domain.analysis.NoteSection;
 import java.util.List;
-import java.util.Optional;
 
 public final class AnalysisFixtures {
 
@@ -13,15 +11,13 @@ public final class AnalysisFixtures {
 
     }
 
-    /** Przepis z polskimi znakami i pustymi polami, bo na nich zapis do bazy najłatwiej psuje. */
-    public static Analyzed recipe() {
+    /** Notatka z polskimi znakami i pustą listą, bo na nich zapis do bazy najłatwiej psuje. */
+    public static Analyzed note() {
 
-        Ingredient flour = new Ingredient("mąka", Optional.of("1/2"), Optional.of("szklanki"),
-            Optional.empty());
-        Recipe recipe = new Recipe(Optional.of(4), Optional.empty(), List.of(flour),
-            List.of("Wymieszaj."), List.of("czas pieczenia"));
-        AnalysisResult result = new AnalysisResult("RECIPE", Optional.empty(), "Żurek",
-            "Zupa na zakwasie.", List.of(), List.of("zupa"), 0.9, Optional.of(recipe));
+        NoteSection exercises = new NoteSection("Ćwiczenia", true,
+            List.of("Wykroki: 3 serie po 12 powtórzeń", "Żabki: 30 sekund"));
+        AnalysisResult result = new AnalysisResult("Trening", "Żelazne nogi",
+            "Kwadrans bez sprzętu.", List.of(exercises), List.of(), List.of("nogi"), 0.9);
         return new Analyzed(result, "gemini-test", "v1");
     }
 }

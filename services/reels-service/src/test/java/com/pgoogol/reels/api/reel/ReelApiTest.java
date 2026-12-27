@@ -128,7 +128,7 @@ class ReelApiTest {
     void get_whenReelHasFailed_returnsLastError() throws Exception {
 
         // given
-        reel("failed-reel").status(ReelStatus.FAILED).attempts(4).contentType("RECIPE")
+        reel("failed-reel").status(ReelStatus.FAILED).attempts(4).contentType("Podróże")
             .insert(jdbcClient);
 
         // when / then
@@ -137,7 +137,7 @@ class ReelApiTest {
             .andExpect(jsonPath("$.status").value("FAILED"))
             .andExpect(jsonPath("$.attempts").value(4))
             .andExpect(jsonPath("$.lastError").value("poprzedni błąd"))
-            .andExpect(jsonPath("$.contentType").value("RECIPE"));
+            .andExpect(jsonPath("$.contentType").value("Podróże"));
     }
 
     @Test
@@ -146,15 +146,15 @@ class ReelApiTest {
 
         // given
         reel("some-reel").status(ReelStatus.ANALYZING).insert(jdbcClient);
-        outcomeService.save(new Shortcode("some-reel"), AnalysisFixtures.recipe());
+        outcomeService.save(new Shortcode("some-reel"), AnalysisFixtures.note());
 
         // when / then
         mockMvc.perform(authorized(get(REELS + "/some-reel/markdown")))
             .andExpect(status().isOk())
             .andExpect(content().contentType("text/markdown;charset=UTF-8"))
-            .andExpect(content().string(startsWith("# Żurek")))
-            .andExpect(content().string(containsString("- mąka: 1/2 szklanki")));
-        mockMvc.perform(authorized(get(REELS).param("type", "RECIPE")))
+            .andExpect(content().string(startsWith("# Żelazne nogi")))
+            .andExpect(content().string(containsString("2. Żabki: 30 sekund")));
+        mockMvc.perform(authorized(get(REELS).param("type", "Trening")))
             .andExpect(jsonPath("$.content[*].shortcode", contains("some-reel")));
     }
 

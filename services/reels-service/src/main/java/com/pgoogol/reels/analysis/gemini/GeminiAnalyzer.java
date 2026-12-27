@@ -7,7 +7,6 @@ import com.pgoogol.reels.domain.analysis.AnalysisRequest;
 import com.pgoogol.reels.domain.analysis.AnalysisResult;
 import com.pgoogol.reels.domain.port.ContentAnalyzer;
 import java.nio.file.Path;
-import java.util.Map;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -58,18 +57,13 @@ public class GeminiAnalyzer implements ContentAnalyzer {
         Path directory = properties.directory();
         Path video = directory.resolve(request.videoFile());
         String context = prompt.describe(request);
-        Map<String, Object> schema = prompt.schemaFor(request.contentTypes());
         Optional<String> answer =
-            geminiClient.ask(video, prompt.instruction(), context, schema);
+            geminiClient.ask(video, prompt.instruction(), context, prompt.schema());
         if (answer.isEmpty()) {
 
             return new Transient("Gemini nie dało odpowiedzi");
         }
         AnalysisResult result = jsonMapper.readValue(answer.get(), AnalysisResult.class);
-        if (!request.allows(result.type())) {
-
-            return new Transient("Gemini wybrało typ spoza słownika: " + result.type());
-        }
         return new Analyzed(result, properties.model(), properties.promptVersion());
     }
 }

@@ -37,7 +37,7 @@ paths:
 | `download/ytdlp` | everything that knows about yt-dlp; depends only on the domain |
 | `analysis` | analysis worker, saving the outcome |
 | `analysis/gemini` | everything that knows about Gemini; depends only on the domain |
-| `reel` | the reel, its queue and repositories, the dictionary of content types |
+| `reel` | the reel, its queue and repositories |
 | `shared/exception` | `AppException`, error codes, `GlobalExceptionHandler`, `ErrorResponse` |
 | `shared/tracing` | request identifier for logs and error responses |
 | `security` | authentication filters and their properties |
@@ -57,12 +57,17 @@ class with a coin toss. `shared` depends on no other package of the service.
 - In the API contract every error response has its own example with the code it
   really returns.
 
-## Adding a content type
+## Any topic, one note
 
-Types live in the `content_type` table. In Java and in the contract a type is a plain
-string holding a code from that table, never an enum. A new type is a new row in a
-Flyway migration. Write code for it only when it has fields of its own, as a recipe
-does; every other type uses the common result and the common formatter.
+A reel can be about anything, and a recipe is only one of the topics. Every note has the
+same shape: title, summary, sections, missing information, tags. The model picks the
+sections, so a workout gets exercises and a trip gets places and costs.
+
+- No class, field, schema property or layout may serve a single topic. When notes on one
+  topic come out poor, improve the prompt in words that fit the others too.
+- `type` is plain text named by the model. It sees the types of earlier reels and reuses
+  one that fits. No list of types exists in the code, the contract or the database.
+- Take examples in tests, in the contract and in the prompt from different topics.
 
 ## Which tests need the database
 
@@ -92,22 +97,20 @@ does; every other type uses the common result and the common formatter.
 - The prompt and the response schema live in `llm/reel-analysis/<version>/`. The version
   is saved with every note. Once users have notes made with it, change the prompt by
   adding a new directory.
-- The instruction is constant. What differs between reels, the caption and the
-  collection, goes next to the video as JSON, and the instruction calls it data. Never
-  paste a caption into the instruction.
-- The model chooses only from the types in `content_type`. They reach the schema as an
-  enum.
+- The instruction and the schema are constant. What differs between reels, the caption, the
+  collection and the types used so far, goes next to the video as JSON, and the
+  instruction calls it data. Never paste a caption into the instruction.
 - In the schema every field is required. A missing value is `null`, never a missing
   field. Field names match the records in `reels-domain`.
 - Every question deletes its video from Google, also after an error, and sets
   `store=false`.
 - The SDK makes one attempt and only the queue retries. A refused request counts towards
-  the daily limit too, and on the free tier that was 20 a day for `gemini-3.6-flash`.
+  the daily limit too, and on the free tier that was 20 a day for `gemini-helium`.
 - Do not trust the documented error codes. The daily and the per-minute limit share one
   code and differ only in the message. Check a new case against the real API.
 - Set no `temperature` or `top_p`. Current models ignore them.
 - Tests check the code, not the answers. After changing the model, the prompt or the
-  schema, try them on real reels.
+  schema, try them on real reels from several topics, including one where nobody speaks.
 - `.dockerignore` leaves out every `.md` file, so nothing the application reads may have
   that extension.
 
@@ -138,6 +141,5 @@ does; every other type uses the common result and the common formatter.
 | the response schema has the fields of the domain records | `AnalysisPromptTest` |
 | content of `config`, `shared` and `shared/exception` | `ArchitectureTest` |
 | one exception class | `ArchitectureTest` |
-| content type only from the dictionary | foreign key in `reel` |
 | pinned yt-dlp | `pip --require-hashes` in the image build |
 | no cookies, videos or exports | `.gitignore` |

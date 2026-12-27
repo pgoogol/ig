@@ -113,7 +113,7 @@ public class GeminiClient {
     private CreateModelInteraction question(String videoUri, String instruction, String context,
                                             Map<String, Object> schema) {
 
-        // wyższa rozdzielczość, bo składniki często stoją tylko w napisach na ekranie
+        // wyższa rozdzielczość, bo ilości, ceny i nazwy często stoją tylko w napisach na ekranie
         Content video = VideoContent.builder()
             .uri(videoUri)
             .mimeType(VideoContentMimeType.VIDEO_MP4)

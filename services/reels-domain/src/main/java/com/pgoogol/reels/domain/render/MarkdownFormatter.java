@@ -1,82 +1,43 @@
 package com.pgoogol.reels.domain.render;
 
 import com.pgoogol.reels.domain.analysis.AnalysisResult;
-import com.pgoogol.reels.domain.analysis.Ingredient;
-import com.pgoogol.reels.domain.analysis.Recipe;
+import com.pgoogol.reels.domain.analysis.NoteSection;
 import com.pgoogol.reels.domain.ingest.Shortcode;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
-import java.util.stream.Stream;
 
-/**
- * Notatka w Markdownie. Przepis ma własny układ, wszystkie pozostałe typy wspólny.
- * Puste części znikają razem z nagłówkiem.
- */
+/** Notatka w Markdownie, w jednym układzie dla każdego tematu. Puste części znikają. */
 public class MarkdownFormatter {
 
     public String format(AnalysisResult result, Shortcode shortcode) {
 
-        Stream<String> header = Stream.of("# " + result.title(), result.summary());
-        Stream<String> body = result.recipe()
-            .map(MarkdownFormatter::recipeBlocks)
-            .orElseGet(() -> Stream.of(bullets(result.points())));
-        Stream<String> link =
-            Stream.of("[Rolka na Instagramie](%s)".formatted(shortcode.url()));
-        return Stream.of(header, body, link)
-            .flatMap(Function.identity())
+        List<NoteSection> sections = new ArrayList<>(result.sections());
+        sections.add(new NoteSection("Czego brakuje", false, result.missingInfo()));
+        List<String> blocks = new ArrayList<>();
+        blocks.add("# " + result.title());
+        blocks.add(result.summary());
+        sections.stream().map(MarkdownFormatter::render).forEach(blocks::add);
+        blocks.add("[Rolka na Instagramie](%s)".formatted(shortcode.url()));
+        return blocks.stream()
             .filter(block -> !block.isEmpty())
             .collect(Collectors.joining("\n\n", "", "\n"));
     }
 
-    private static Stream<String> recipeBlocks(Recipe recipe) {
+    private static String render(NoteSection section) {
 
-        List<Ingredient> ingredients = recipe.ingredients();
-        List<String> ingredientLines =
-            ingredients.stream().map(MarkdownFormatter::describe).toList();
-        return Stream.of(
-            servingsAndTime(recipe),
-            section("Składniki", bullets(ingredientLines)),
-            section("Przygotowanie", numbered(recipe.steps())),
-            section("Czego brakuje", bullets(recipe.missingInfo())));
-    }
-
-    private static String servingsAndTime(Recipe recipe) {
-
-        Optional<String> servings = recipe.servings().map("Porcje: %d"::formatted);
-        Optional<String> time = recipe.totalTimeMin().map("Czas: %d min"::formatted);
-        return join(" · ", servings, time);
-    }
-
-    /** Na przykład {@code sos sojowy: 2 łyżki (jasny)}. */
-    private static String describe(Ingredient ingredient) {
-
-        String quantity = join(" ", ingredient.amount(), ingredient.unit());
-        String note = ingredient.note().map(" (%s)"::formatted).orElse("");
-        if (quantity.isEmpty()) {
-
-            return ingredient.name() + note;
-        }
-        return ingredient.name() + ": " + quantity + note;
-    }
-
-    @SafeVarargs
-    private static String join(String separator, Optional<String>... parts) {
-
-        return Stream.of(parts)
-            .flatMap(Optional::stream)
-            .collect(Collectors.joining(separator));
-    }
-
-    private static String section(String heading, String content) {
-
-        if (content.isEmpty()) {
+        List<String> items = section.items();
+        if (items.isEmpty()) {
 
             return "";
         }
-        return "## " + heading + "\n\n" + content;
+        String heading = "## " + section.heading() + "\n\n";
+        if (section.numbered()) {
+
+            return heading + numbered(items);
+        }
+        return heading + bullets(items);
     }
 
     private static String bullets(List<String> items) {

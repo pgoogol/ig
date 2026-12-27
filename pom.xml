@@ -18,7 +18,7 @@
   <packaging>pom</packaging>
 
   <name>reels-parent</name>
-  <description>Rolki z Instagrama zamienione w przepisy — reaktor Mavena</description>
+  <description>Rolki z Instagrama zamienione w notatki — reaktor Mavena</description>
 
   <modules>
     <module>services/reels-domain</module>
