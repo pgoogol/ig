@@ -84,6 +84,46 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /reels/api/v1/reels/{shortcode}/markdown:
+    get:
+      tags: [reels]
+      operationId: getReelMarkdown
+      summary: Notatka z rolki, np. przepis
+      parameters:
+        - name: shortcode
+          in: path
+          required: true
+          description: Identyfikator z adresu rolki, np. `DehZj9wggt0`
+          schema: { type: string }
+      responses:
+        '200':
+          description: Notatka w Markdownie
+          content:
+            text/markdown:
+              schema: { type: string }
+              example: |
+                # Kurczak teriyaki
+
+                Szybki obiad z jednej patelni.
+
+                Porcje: 2 · Czas: 25 min
+
+                ## Składniki
+
+                - filet z kurczaka: 400 g
+
+                ## Przygotowanie
+
+                1. Pokrój kurczaka w kostkę.
+
+                ## Czego brakuje
+
+                - ilość sosu sojowego
+
+                [Rolka na Instagramie](https://www.instagram.com/reel/DehZj9wggt0/)
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NoteNotFound' }
+
 components:
 
   securitySchemes:
@@ -122,6 +162,26 @@ components:
             message: Nie ma rolki DehZj9wggt0
             timestamp: '2026-12-26T12:00:00Z'
             traceId: f869f460-5679-4877-b32c-4f3fa5ac8178
+    NoteNotFound:
+      description: Nie ma takiej rolki albo nie ma jeszcze jej notatki
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            reelNotFound:
+              summary: Nieznana rolka
+              value:
+                errorCode: REEL_NOT_FOUND
+                message: Nie ma rolki DehZj9wggt0
+                timestamp: '2026-12-26T12:00:00Z'
+                traceId: f869f460-5679-4877-b32c-4f3fa5ac8178
+            reelNotAnalyzed:
+              summary: Rolka czeka w kolejce albo skończyła w FAILED
+              value:
+                errorCode: REEL_NOT_ANALYZED
+                message: 'Rolka DehZj9wggt0 nie ma notatki, jej stan to DOWNLOADED'
+                timestamp: '2026-12-26T12:00:00Z'
+                traceId: f869f460-5679-4877-b32c-4f3fa5ac8178
 
   schemas:
 

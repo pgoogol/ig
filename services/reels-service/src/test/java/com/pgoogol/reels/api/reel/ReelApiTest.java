@@ -4,12 +4,18 @@ import static com.pgoogol.reels.api.ApiRequests.authorized;
 import static com.pgoogol.reels.api.ApiRequests.withJson;
 import static com.pgoogol.reels.reel.ReelRow.reel;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.pgoogol.reels.IntegrationTest;
+import com.pgoogol.reels.analysis.AnalysisFixtures;
+import com.pgoogol.reels.analysis.AnalysisOutcomeService;
+import com.pgoogol.reels.domain.ingest.Shortcode;
 import com.pgoogol.reels.domain.model.ReelSource;
 import com.pgoogol.reels.domain.model.ReelStatus;
 import java.time.Duration;
@@ -27,6 +33,9 @@ class ReelApiTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private AnalysisOutcomeService outcomeService;
 
     @Autowired
     private JdbcClient jdbcClient;
@@ -129,6 +138,38 @@ class ReelApiTest {
             .andExpect(jsonPath("$.attempts").value(4))
             .andExpect(jsonPath("$.lastError").value("poprzedni błąd"))
             .andExpect(jsonPath("$.contentType").value("RECIPE"));
+    }
+
+    @Test
+    @DisplayName("gotowa notatka przychodzi jako Markdown z polskimi znakami")
+    void getMarkdown_whenReelIsAnalyzed_returnsNote() throws Exception {
+
+        // given
+        reel("some-reel").status(ReelStatus.ANALYZING).insert(jdbcClient);
+        outcomeService.save(new Shortcode("some-reel"), AnalysisFixtures.recipe());
+
+        // when / then
+        mockMvc.perform(authorized(get(REELS + "/some-reel/markdown")))
+            .andExpect(status().isOk())
+            .andExpect(content().contentType("text/markdown;charset=UTF-8"))
+            .andExpect(content().string(startsWith("# Żurek")))
+            .andExpect(content().string(containsString("- mąka: 1/2 szklanki")));
+        mockMvc.perform(authorized(get(REELS).param("type", "RECIPE")))
+            .andExpect(jsonPath("$.content[*].shortcode", contains("some-reel")));
+    }
+
+    @Test
+    @DisplayName("rolka przed analizą nie ma notatki, a odpowiedź podaje jej stan")
+    void getMarkdown_whenReelIsNotAnalyzed_returnsNotFound() throws Exception {
+
+        // given
+        reel("some-reel").status(ReelStatus.DOWNLOADED).insert(jdbcClient);
+
+        // when / then
+        mockMvc.perform(authorized(get(REELS + "/some-reel/markdown")))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.errorCode").value("REEL_NOT_ANALYZED"))
+            .andExpect(jsonPath("$.message", containsString("DOWNLOADED")));
     }
 
     @Test

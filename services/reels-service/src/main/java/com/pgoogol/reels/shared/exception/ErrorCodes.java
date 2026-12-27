@@ -8,6 +8,8 @@ public class ErrorCodes {
 
     public static final String REEL_NOT_FOUND = "REEL_NOT_FOUND";
 
+    public static final String REEL_NOT_ANALYZED = "REEL_NOT_ANALYZED";
+
     public static final String UNAUTHORIZED = "UNAUTHORIZED";
 
     public static final String VALIDATION_FAILED = "VALIDATION_FAILED";
