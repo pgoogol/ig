@@ -33,7 +33,7 @@ paths:
 |---|---|
 | `api/<resource>` | controller, mapper and DTOs of one resource, e.g. `api/reel` |
 | `api` | only what every resource shares, e.g. `PageResponse` |
-| `download` | download worker, spacing between reels, saving the outcome |
+| `download` | download worker, saving the outcome |
 | `download/ytdlp` | everything that knows about yt-dlp; depends only on the domain |
 | `shared/exception` | `AppException`, error codes, `GlobalExceptionHandler`, `ErrorResponse` |
 | `shared/tracing` | request identifier for logs and error responses |
@@ -79,17 +79,23 @@ does; every other type uses the common result and the common formatter.
   database password never reach it.
 - yt-dlp reports the cause only as text. After every version bump compare its
   messages with `YtDlpErrorClassifierTest`.
-- CI runs the application with `REELS_DOWNLOAD_ENABLED=false`.
+- CI runs the application with `REELS_SCHEDULING_ENABLED=false`.
 - Never commit cookies, downloaded videos or the Meta export.
 
-## Failures and the queue
+## Workers
 
-- An expected failure is a `DownloadResult.Failure` value. What happens next is
-  decided in one place, `DownloadFailurePolicy`.
-- No failure may keep one reel at the head of the queue forever. If a reel returns
-  without using an attempt, something else has to limit the number of returns.
-- A worker that takes longer than a few seconds gets its own scheduler. The shared one
-  runs every `fixedDelay` task on a single thread.
+- A worker has three steps and no rules of its own: claim a reel, call the port, save
+  the outcome. The outcome service decides what happens after a failure.
+- **One result type per reaction.** Causes that end the same way share a type and
+  differ only in `reason`.
+- One retry schedule and one pause length per worker. Add another only after the first
+  one has failed on real reels.
+- No failure may keep one reel at the head of the queue forever. A reel returns without
+  using an attempt only when the cause lies outside it: network, proxy, disk, settings.
+- Ask the table before you keep a list in memory. The three latest downloads show
+  whether Instagram blocks us, also after a restart.
+- All `@Scheduled` methods share `taskScheduler`. Keep its pool larger than the number
+  of tasks, or a long download stops the rest.
 
 ## What enforces what
 

@@ -41,7 +41,7 @@ Instagram zwykle odsyła do logowania anonimowy ruch z centrów danych, więc yt
 2. **Przez domowe łącze.** Na Oracle dochodzi kontener Tailscale z proxy SOCKS5, a urządzenie w domu działa jako exit node. Tylko yt-dlp używa tego wyjścia (`--proxy`). Gdy urządzenie jest wyłączone, rolki czekają w kolejce, a bot, analiza i widok działają dalej.
 3. **Jeśli zawiodą obie drogi,** wracam do ciebie z decyzją. Zapasowe wyjście to aktor Apify `instagram-data-api/instagram-video-downloader` za ok. 0,0066 $ od rolki.
 
-Drugi koszt tej drogi: Instagram może na jakiś czas ograniczyć niezalogowany ruch z twojego domowego IP. Dlatego pobieramy najwyżej jedną rolkę na minutę i robimy przerwę po pierwszej blokadzie.
+Drugi koszt tej drogi: Instagram może na jakiś czas ograniczyć niezalogowany ruch z twojego domowego IP. Dlatego pobieramy najwyżej jedną rolkę na minutę i robimy przerwę, gdy Instagram nie odda trzech różnych rolek z rzędu.
 
 ## Struktura
 
@@ -124,23 +124,21 @@ Porty w domenie: `VideoDownloader`, `ContentAnalyzer`, `ResultSender`. Wyniki kr
 
 **Gałąź:** `etap-2-pobieranie`
 
-1. Port `VideoDownloader.download(shortcode)` zwraca `DownloadResult`: `Downloaded`, `Unavailable`, `NoVideo`, `EmptyResponse`, `Transient`, `Blocked` albo `Misconfigured`.
+1. Port `VideoDownloader.download(shortcode)` zwraca `DownloadResult`: `Downloaded`, `Unavailable`, `Transient` albo `Misconfigured`. Jeden typ to jedna reakcja.
 2. `YtDlpCommandFactory`: składa listę argumentów bez powłoki. Adres buduje ze sprawdzonego shortcode, nigdy z tekstu użytkownika. Opcje: `--ignore-config`, pierwszy element karuzeli, do 720p, limit 300 MB, opcjonalnie `--proxy` i `--cookies`.
 3. `ProcessRunner`: limit 180 s, odczyt obu strumieni na wątkach wirtualnych, zabicie procesu razem z potomnymi.
 4. `YtDlpMetadataReader`: autor z `channel`, opis z `description`. Długość podaje `ffprobe`, który przy okazji sprawdza plik.
-5. `YtDlpErrorClassifier` i reakcje:
+5. `YtDlpErrorClassifier` zamienia komunikat yt-dlp na wynik, a `DownloadOutcomeService` go zapisuje:
 
-   | Komunikat yt-dlp | Reakcja |
-   |---|---|
-   | brak wideo w poście | FAILED, `NO_VIDEO` |
-   | treść ograniczona albo tylko dla zalogowanych | FAILED |
-   | przekierowanie do logowania, limit zapytań | worker staje na 30 min, potem 2 h i 12 h. Pierwsza blokada nie zabiera rolce próby, powtórzona już tak |
-   | pusta odpowiedź Instagrama | ponowienie po 30 min, 6 h i 24 h, potem FAILED. Trzy różne rolki z rzędu zatrzymują worker jak blokada |
-   | brak sieci albo proxy, pełny dysk, zła konfiguracja | worker staje na 15 min, próby się nie zużywają |
-   | timeout, 5xx, nieznany błąd | ponowienie po 5 min, 30 min i 2 h, potem FAILED |
+   | Wynik | Kiedy | Co się dzieje |
+   |---|---|---|
+   | `Downloaded` | film jest na dysku | rolka czeka na analizę |
+   | `Unavailable` | brak filmu w poście, treść tylko dla wybranych, film ponad 300 MB | FAILED |
+   | `Transient` | pusta odpowiedź Instagrama, odesłanie do logowania, limit zapytań, timeout, 5xx, nieznany błąd | ponowienie po 5 min, 1 h i 24 h, potem FAILED. Trzy różne rolki z rzędu zatrzymują worker na 30 min |
+   | `Misconfigured` | brak sieci albo proxy, pełny dysk, zła konfiguracja | worker staje na 30 min, rolka nie traci próby |
 
 6. Plik powstaje w `/data/reels/tmp`, a po sprawdzeniu trafia do `/data/reels/{shortcode}.mp4`.
-7. `DownloadWorker`: jedna rolka na raz, odstęp 60 s plus losowe 0–60 s. Limit importu `reels.queue.daily-import-limit` = 50 na 24 godziny, więc 300 zaległych przejdzie w około tydzień.
+7. `DownloadWorker`: weź rolkę z kolejki, pobierz, zapisz wynik. Jedna rolka na raz, 60 s odstępu. Limit importu `reels.queue.daily-import-limit` = 50 na 24 godziny, więc 300 zaległych przejdzie w około tydzień.
 8. `/actuator/health` pokazuje wersję yt-dlp i to, czy worker jest wstrzymany.
 
 **Testy:** klasyfikator na zapisanych komunikatach, `ProcessRunner` na skrypcie udającym yt-dlp (sukces, zawieszenie, duży stderr), worker na fake'u portu, limit dzienny, przerwa po restarcie.
@@ -155,7 +153,7 @@ Porty w domenie: `VideoDownloader`, `ContentAnalyzer`, `ResultSender`. Wyniki kr
 2. Port `ContentAnalyzer` zwraca `AnalysisOutcome`: `Analyzed`, `InvalidResponse`, `Transient` albo `DailyLimitReached`.
 3. `GeminiAnalyzer` na SDK `google-genai`: wysyła plik przez Files API, czeka na gotowość, prosi o JSON według schematu, sprawdza odpowiedź i usuwa plik także po błędzie. Całość w 5 minut.
 4. Prompt w `resources/llm/reel-analysis/v1/`, wersja w konfiguracji. Listę dozwolonych typów bierze ze słownika `content_type`. Opis rolki trafia do promptu jako dane, nie instrukcje.
-5. `AnalysisWorker` na osobnym harmonogramie. 429 i 5xx: po 1 min, 10 min i 1 h. Zły JSON: jedno ponowienie. Dzienny limit wstrzymuje cały worker do północy czasu pacyficznego, żeby kolejne rolki nie traciły prób.
+5. `AnalysisWorker` w tych samych trzech krokach co `DownloadWorker`. 429 i 5xx: po 1 min, 10 min i 1 h. Zły JSON: jedno ponowienie. Dzienny limit wstrzymuje cały worker do północy czasu pacyficznego, żeby kolejne rolki nie traciły prób.
 6. `RecipeFormatter` i wspólny formatter dla reszty. Endpoint `GET /reels/api/v1/reels/{shortcode}/markdown`.
 
 **Testy:** WireMock dla każdego błędu, sprawdzanie schematu, formattery na przykładowych wynikach, usuwanie pliku po błędzie.
@@ -290,8 +288,9 @@ Wariant AWS, Kafka, wielu użytkowników oraz przekazywanie przepisów do `kitch
 - Pięć publicznych rolek pobrało się w Compose z domowego łącza, każda w 4–11 sekund. Jedna nie ma dźwięku, bo nie ma go na samym Instagramie. Post ze zdjęciem trafił do FAILED, a nieistniejąca rolka czeka na ponowienie.
 - W trakcie próby komputer usnął na kilka godzin. Po wybudzeniu bez sieci worker zrobił 15 minut przerwy i żadna rolka nie straciła próby.
 - Zabicie aplikacji w trakcie pobierania nie gubi rolki: wraca do kolejki i pobiera się od nowa. Przerwa przetrwała restart.
-- Usunięta rolka nie może wstrzymywać kolejki, więc przy podejrzeniu blokady próba się liczy. To zmiana względem planu.
+- Po przeglądzie proces jest prostszy: cztery wyniki zamiast siedmiu, jeden harmonogram ponowień i jedna długość przerwy. Blokadę widać po trzech ostatnich rolkach w tabeli. Pojedyncze odesłanie do logowania jest zwykłym błędem, bo yt-dlp nie odróżnia limitu zapytań od rolki ukrytej przed niezalogowanymi.
 - Za duży film yt-dlp kończy kodem 0 i bez komunikatu. Rozpoznajemy go po braku pliku.
 - `curl-cffi` z domowego łącza nie jest konieczne. Zostaje, bo podstawowe zapytanie bez logowania yt-dlp wysyła tylko z nim.
 - Z karuzeli bierzemy tylko pierwszy element. Gdy jest nim zdjęcie, rolka trafia do FAILED, nawet jeśli dalej jest film.
+- Proxy, które przyjmuje połączenie i milczy, daje zwykły timeout, więc rolka traci próbę. W etapie 7 trzeba sprawdzić, czy tak samo zachowuje się wyłączony exit node.
 - Nadal nie sprawdziliśmy pobierania z Oracle ani przez exit node w domu.
