@@ -30,6 +30,9 @@ services:
       dockerfile: services/reels-service/Dockerfile
     # sprząta procesy potomne po yt-dlp i ffmpeg
     init: true
+    # bot czeka na wiadomość do 5 sekund, a potem jeszcze odpowiada; bez tego ustawienia
+    # Docker Desktop zabija proces już po 3
+    stop_grace_period: 15s
     depends_on:
       postgres:
         condition: service_healthy

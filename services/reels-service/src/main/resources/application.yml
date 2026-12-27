@@ -58,7 +58,7 @@ reels:
     # 300 zaległych rolek przejdzie w około tydzień, a Instagram nie zobaczy zrywu
     daily-import-limit: 50
   scheduling:
-    # false zostawia rolki w kolejce i nie łączy się z Instagramem ani z Gemini
+    # false zostawia rolki w kolejce i nie łączy się z Instagramem, Gemini ani Telegramem
     enabled: ${REELS_SCHEDULING_ENABLED:true}
   download:
     # odstęp między rolkami, liczony od końca pobrania; zbyt częste pobieranie
@@ -66,6 +66,14 @@ reels:
     interval: 60s
   analysis:
     interval: 10s
+  notification:
+    interval: 5s
+  telegram:
+    # bez tokenu i czatu bot nie działa, a notatki są w REST
+    bot-token: ${TELEGRAM_BOT_TOKEN:}
+    chat-id: ${TELEGRAM_CHAT_ID:}
+    # przerwa między pytaniami o wiadomości; samo pytanie czeka na nie do 5 sekund
+    interval: 1s
   ytdlp:
     directory: ${reels.video-directory}
     timeout: 180s
