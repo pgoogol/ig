@@ -161,7 +161,7 @@ Porty w domenie: `VideoDownloader`, `ContentAnalyzer`, `ResultSender`. Wyniki kr
    | `Transient` | przeciążenie, limit na minutę, timeout, zły JSON, odmowa z powodu treści | ponowienie po 1 min, 10 min, 1 h i 24 h, potem FAILED |
    | `ServiceUnavailable` | dzienny limit, zły klucz albo model, brak sieci | analiza staje na 30 min, rolka nie traci próby |
 
-6. Typ materiału to zwykły tekst, który nadaje model, np. Przepis albo Podróże. Widzi typy wcześniejszych rolek i bierze pasujący, a nowy dodaje tylko wtedy, gdy żaden nie pasuje. `V3__typ_nadaje_model.sql` usuwa słownik, więc nowy temat nie wymaga migracji.
+6. Typ materiału to zwykły tekst, który nadaje model, np. Przepis albo Podróże. Najpierw nazywa temat, a potem sprawdza, czy mają go już wcześniejsze rolki. `V3__typ_nadaje_model.sql` usuwa słownik, więc nowy temat nie wymaga migracji.
 7. `MarkdownFormatter`: jeden układ dla wszystkich notatek. Endpoint `GET /reels/api/v1/reels/{shortcode}/markdown`.
 
 **Testy:** WireMock dla każdego błędu, zgodność schematu z klasami, formatter na przykładowych wynikach, kasowanie filmu po błędzie.
@@ -311,7 +311,7 @@ Wariant AWS, Kafka, wielu użytkowników oraz przekazywanie przepisów do `kitch
 ## Wyniki etapu 3 (27.12.2026)
 
 - Pierwsza wersja była skrojona pod przepisy: miały własne klasy i układ, a reszta tematów dostawała ogólny. Po przeglądzie notatka ma jeden kształt, sekcje dobiera model i on też nazywa typ. Składnik jest teraz linią tekstu, np. „mąka pszenna: 400 g".
-- Dwanaście publicznych rolek dało przydatne notatki: cztery z kuchni, trening bez słów, zestaw ćwiczeń, lawenda, sprzątanie cytryną, porządki, pranie w hotelu, zapowiedź filmu o wilkach i pływanie na desce SUP. Dziesięć z nich przeszło w Compose całą drogę od linku.
+- Nowy układ sprawdziliśmy na dwunastu publicznych rolkach: cztery z kuchni, trening bez słów, zestaw ćwiczeń, lawenda, sprzątanie cytryną, porządki, pranie w hotelu, zapowiedź filmu o wilkach i pływanie na desce SUP. Siedem z nich przeszło w Compose całą drogę od linku do notatki.
 - W rolkach bez słów treść widać tylko w obrazie. Dopóki prompt tego nie mówił, trening wracał bez nazw ćwiczeń. `gemini-3.8-flash` opisuje je teraz zgodnie z filmem, a `gemini-3.5-flash-lite` nadal je gubi.
 - Model najpierw nazywa temat, a dopiero potem szuka go wśród znanych typów. W odwrotnej kolejności naciągał pierwsze typy i lawenda trafiała do „Dom" zamiast do „Ogród".
 - Domyślny model to na razie `gemini-helium`, najnowszy z darmowym tierem. Google wydał Gemini 4 już po ułożeniu planu, więc zastąpił w porównaniu `gemini-3.8-flash`. `gemini-3.5-flash-lite` odpowiada w 3–9 sekund, ale zgubił też całe nadzienie ciastek i nie zgłosił braków.
