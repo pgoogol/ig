@@ -18,6 +18,11 @@ spring:
       hibernate:
         format_sql: true
 
+reels:
+  ytdlp:
+    # katalog główny repo; /data jest w .gitignore
+    directory: ../../data/reels
+
 springdoc:
   api-docs:
     enabled: true

@@ -19,12 +19,12 @@ paths:
 
 | System | Port w `reels-domain` | Pakiet adaptera w `reels-service` |
 |---|---|---|
-| Instagram (yt-dlp) | `VideoDownloader` | `download` |
+| Instagram (yt-dlp) | `VideoDownloader` | `download/ytdlp` |
 | Gemini | `ContentAnalyzer` | `analysis` |
 | Telegram | `ResultSender` | `telegram` |
 
 - Typy z SDK dostawcy nie wychodzą poza pakiet swojego adaptera.
-- Zewnętrzny proces może uruchomić tylko pakiet `download`.
+- Zewnętrzny proces może uruchomić tylko pakiet `download/ytdlp`.
 - Testy nie łączą się z Instagramem, Gemini ani Telegramem. Używaj fake'ów,
   WireMocka albo skryptu, który udaje yt-dlp.
 
@@ -34,6 +34,8 @@ paths:
 |---|---|
 | `api/<zasób>` | kontroler, mapper i DTO jednego zasobu, np. `api/reel` |
 | `api` | tylko to, co wspólne dla wszystkich zasobów, np. `PageResponse` |
+| `download` | worker pobierania, zapis wyniku |
+| `download/ytdlp` | wszystko, co wie o yt-dlp; zależy tylko od domeny |
 | `shared/exception` | `AppException`, kody błędów, `GlobalExceptionHandler`, `ErrorResponse` |
 | `shared/tracing` | identyfikator żądania do logów i odpowiedzi z błędem |
 | `security` | filtry uwierzytelniania i ich właściwości |
@@ -76,7 +78,28 @@ wspólnego wyniku i wspólnego formattera.
   tekstu od użytkownika.
 - yt-dlp i jego zależności mają przypięte wersje z sumami kontrolnymi w
   `deploy/ytdlp/requirements.txt`. Zmieniaj `requirements.in`, potem wygeneruj plik.
+- Proces potomny dostaje tylko zmienne wypisane w `ProcessRunner`. Nasz token i hasło
+  bazy nigdy do niego nie trafiają.
+- yt-dlp podaje przyczynę tylko w tekście. Po każdej zmianie wersji porównaj jego
+  komunikaty z `YtDlpErrorClassifierTest`.
+- CI uruchamia aplikację z `REELS_SCHEDULING_ENABLED=false`.
 - Nie commituj ciasteczek, pobranych filmów ani eksportu Meta.
+
+## Workery
+
+- Worker ma trzy kroki i żadnych własnych reguł: bierze rolkę, woła port, zapisuje
+  wynik. O tym, co dzieje się po niepowodzeniu, decyduje serwis zapisujący wynik.
+- **Jeden typ wyniku na jedną reakcję.** Przyczyny, które kończą się tak samo, mają
+  wspólny typ i różnią się tylko polem `reason`.
+- Jeden harmonogram ponowień i jedna długość przerwy na worker. Następne dodaj dopiero
+  wtedy, gdy pierwsze zawiodą na prawdziwych rolkach.
+- Żadne niepowodzenie nie może trzymać jednej rolki na początku kolejki bez końca. Rolka
+  wraca bez straty próby tylko wtedy, gdy przyczyna leży poza nią: sieć, proxy, dysk,
+  ustawienia.
+- Zanim zaczniesz pamiętać listę w aplikacji, zapytaj tabelę. Trzy ostatnie pobrania
+  pokazują, czy Instagram nas blokuje, także po restarcie.
+- Wszystkie metody `@Scheduled` korzystają z `taskScheduler`. Jego pula musi być większa
+  niż liczba zadań, inaczej długie pobieranie zatrzyma pozostałe.
 
 ## Co wymusza którą regułę
 
@@ -84,6 +107,7 @@ wspólnego wyniku i wspólnego formattera.
 |---|---|
 | brak Springa, Jacksona i SDK w domenie | `bannedDependencies` w `reels-domain`, `ArchitectureTest` |
 | SDK i procesy tylko w swoim adapterze | `ArchitectureTest` |
+| `download/ytdlp` zależy tylko od domeny | `ArchitectureTest` |
 | zawartość `config`, `shared` i `shared/exception` | `ArchitectureTest` |
 | jedna klasa wyjątku | `ArchitectureTest` |
 | typ materiału tylko ze słownika | klucz obcy w `reel` |

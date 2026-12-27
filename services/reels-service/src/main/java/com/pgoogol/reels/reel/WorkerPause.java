@@ -35,6 +35,11 @@ public class WorkerPause {
         this.reason = Objects.requireNonNull(reason, "reason");
     }
 
+    public boolean isActiveAt(Instant now) {
+
+        return pausedUntil.isAfter(now);
+    }
+
     public WorkerStep getWorker() {
 
         return worker;

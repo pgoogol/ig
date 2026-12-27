@@ -4,6 +4,7 @@ import com.pgoogol.reels.domain.model.ReelSource;
 import com.pgoogol.reels.domain.model.ReelStatus;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -37,15 +38,29 @@ public interface ReelRepository extends JpaRepository<Reel, UUID> {
     /**
      * Wiersze zablokowane przez innego workera są pomijane, a zaległe z importu
      * czekają, aż skończą się pozostałe.
+     *
+     * @param withBacklog czy wolno wziąć rolkę z importu
      */
     @Query(nativeQuery = true, value = """
         select * from reel
         where status = :status and (next_attempt_at is null or next_attempt_at <= :now)
+          and (:withBacklog or source <> 'META_EXPORT')
         order by (source = 'META_EXPORT'), created_at, id
         limit 1
         for update skip locked
         """)
-    Optional<Reel> lockNextWaiting(String status, Instant now);
+    Optional<Reel> lockNextWaiting(String status, boolean withBacklog, Instant now);
+
+    long countBySourceAndDownloadStartedAtAfter(ReelSource source, Instant since);
+
+    /** Rolki, po które ostatnio poszliśmy do Instagrama, od najnowszej. */
+    @Query("""
+        select r from Reel r
+        where r.downloadStartedAt is not null
+        order by r.downloadStartedAt desc
+        limit :count
+        """)
+    List<Reel> findLatestDownloads(int count);
 
     /** Kolejność musi być taka sama jak w {@link #lockNextWaiting}. */
     @Query(nativeQuery = true, value = """

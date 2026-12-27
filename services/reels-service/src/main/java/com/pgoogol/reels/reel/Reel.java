@@ -1,5 +1,6 @@
 package com.pgoogol.reels.reel;
 
+import com.pgoogol.reels.domain.download.DownloadResult.Downloaded;
 import com.pgoogol.reels.domain.model.ReelSource;
 import com.pgoogol.reels.domain.model.ReelStatus;
 import com.pgoogol.reels.domain.model.WorkerStep;
@@ -10,6 +11,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
@@ -66,6 +68,12 @@ public class Reel {
     @Column(name = "duration_s")
     private Integer durationSeconds;
 
+    @Column(name = "video_path")
+    private String videoPath;
+
+    @Column(name = "download_started_at")
+    private Instant downloadStartedAt;
+
     @Column(name = "downloaded_at")
     private Instant downloadedAt;
 
@@ -99,6 +107,52 @@ public class Reel {
         status = step.working();
         claimedAt = now;
         nextAttemptAt = null;
+        updatedAt = now;
+        boolean downloading = Objects.equals(step, WorkerStep.DOWNLOAD);
+        if (downloading) {
+
+            downloadStartedAt = now;
+        }
+    }
+
+    public void completeDownload(Downloaded video, Instant now) {
+
+        status = ReelStatus.DOWNLOADED;
+        videoPath = video.fileName();
+        author = video.author().orElse(null);
+        caption = video.caption().orElse(null);
+        Duration duration = video.duration();
+        durationSeconds = Math.toIntExact(duration.toSeconds());
+        downloadedAt = now;
+        attempts = 0;
+        lastError = null;
+        claimedAt = null;
+        updatedAt = now;
+    }
+
+    /** Nieudana próba, po której rolka czeka na swoją porę. */
+    public void retryLater(WorkerStep step, String reason, Instant attemptAt, Instant now) {
+
+        returnToQueue(step, reason, now);
+        attempts++;
+        nextAttemptAt = attemptAt;
+    }
+
+    /** Rolka wraca do kolejki bez straty próby, bo to nie ona zawiniła. */
+    public void returnToQueue(WorkerStep step, String reason, Instant now) {
+
+        status = step.waiting();
+        lastError = reason;
+        claimedAt = null;
+        updatedAt = now;
+    }
+
+    public void fail(String reason, Instant now) {
+
+        status = ReelStatus.FAILED;
+        attempts++;
+        lastError = reason;
+        claimedAt = null;
         updatedAt = now;
     }
 
@@ -212,6 +266,11 @@ public class Reel {
         return durationSeconds;
     }
 
+    public @Nullable String getVideoPath() {
+
+        return videoPath;
+    }
+
     public @Nullable Instant getDownloadedAt() {
 
         return downloadedAt;
@@ -225,11 +284,6 @@ public class Reel {
     public @Nullable Long getChatId() {
 
         return chatId;
-    }
-
-    public @Nullable Instant getNotifiedAt() {
-
-        return notifiedAt;
     }
 
     public Instant getCreatedAt() {

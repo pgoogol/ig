@@ -2,6 +2,7 @@ package com.pgoogol.reels;
 
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideOutsideOfPackage;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideOutsideOfPackages;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields;
@@ -87,15 +88,31 @@ class ArchitectureTest {
     }
 
     @Test
-    @DisplayName("zewnętrzny proces uruchamia tylko pakiet download")
-    void externalProcess_isStartedOnlyInDownload() {
+    @DisplayName("zewnętrzny proces uruchamia tylko adapter yt-dlp")
+    void externalProcess_isStartedOnlyInYtDlpAdapter() {
 
         // given
         ArchRule rule = noClasses()
-            .that().resideOutsideOfPackage(BASE + ".download..")
+            .that().resideOutsideOfPackage(BASE + ".download.ytdlp..")
             .should().dependOnClassesThat().areAssignableTo(ProcessBuilder.class)
             .orShould().dependOnClassesThat().areAssignableTo(Runtime.class)
             .because("yt-dlp i ffprobe stoją za portem VideoDownloader");
+
+        // when / then
+        rule.check(classesUnderTest);
+    }
+
+    @Test
+    @DisplayName("adapter yt-dlp zna tylko domenę")
+    void ytDlpAdapter_dependsOnlyOnDomain() {
+
+        // given
+        DescribedPredicate<JavaClass> restOfService = resideInAPackage(BASE + "..")
+            .and(resideOutsideOfPackages(BASE + ".download.ytdlp..", DOMAIN));
+        ArchRule rule = noClasses()
+            .that().resideInAPackage(BASE + ".download.ytdlp..")
+            .should().dependOnClassesThat(restOfService)
+            .because("wymiana yt-dlp na inne źródło nie może ruszyć kolejki ani workera");
 
         // when / then
         rule.check(classesUnderTest);

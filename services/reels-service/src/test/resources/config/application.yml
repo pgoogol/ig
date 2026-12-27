@@ -6,5 +6,7 @@ springdoc:
 reels:
   scheduling:
     enabled: false
+  queue:
+    daily-import-limit: 2
   security:
     api-token: test-token-test-token-test-token

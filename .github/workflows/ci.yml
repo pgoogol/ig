@@ -64,9 +64,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Bez REELS_SCHEDULING_ENABLED=false worker pobierałby rolki z adresu GitHuba.
       - name: Zbuduj i uruchom
         run: |
           echo "REELS_API_TOKEN=$(openssl rand -hex 32)" > .env
+          echo "REELS_SCHEDULING_ENABLED=false" >> .env
           docker compose up -d --build --wait
 
       - name: Aplikacja odpowiada
@@ -81,7 +83,16 @@ jobs:
             -H 'Content-Type: application/json' -d "$body" "$url" | grep QUEUED
           test "$(curl --silent -o /dev/null -w '%{http_code}' "$url")" = 401
 
-      # bez curl_cffi Instagram odrzuca zapytania niezalogowanych
+      - name: Pobieranie jest wyłączone, a health widzi yt-dlp
+        run: |
+          source .env
+          curl --fail --silent --show-error -H "Authorization: Bearer $REELS_API_TOKEN" \
+            http://localhost:8083/actuator/health | grep '"ytDlp":"20'
+          sleep 10
+          curl --fail --silent --show-error -H "Authorization: Bearer $REELS_API_TOKEN" \
+            http://localhost:8083/reels/api/v1/reels | grep '"status":"NEW"'
+
+      # z curl_cffi yt-dlp wygląda dla Instagrama jak przeglądarka
       - name: yt-dlp umie udawać przeglądarkę
         run: |
           docker compose exec -T reels-service yt-dlp --version

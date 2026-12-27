@@ -148,6 +148,30 @@ class ReelQueueTest {
     }
 
     @Test
+    @DisplayName("po wyczerpaniu dobowego limitu import czeka, a reszta idzie dalej")
+    void claimNext_whenDailyImportLimitIsReached_skipsBacklog() {
+
+        // given
+        Instant today = minutesFromNow(-60);
+        Instant yesterday = minutesFromNow(-25 * 60);
+        started("import-1", today);
+        started("import-old", yesterday);
+        reel("import-2").source(ReelSource.META_EXPORT).age(Duration.ofHours(2)).insert(jdbcClient);
+        reel("import-3").source(ReelSource.META_EXPORT).age(Duration.ofHours(1)).insert(jdbcClient);
+
+        // when
+        Optional<Reel> withinLimit = reelQueue.claimNext(WorkerStep.DOWNLOAD);
+        Optional<Reel> overLimit = reelQueue.claimNext(WorkerStep.DOWNLOAD);
+        reel("bot-reel").insert(jdbcClient);
+        Optional<Reel> fromBot = reelQueue.claimNext(WorkerStep.DOWNLOAD);
+
+        // then
+        assertThat(withinLimit).map(Reel::getShortcode).contains("import-2");
+        assertThat(overLimit).isEmpty();
+        assertThat(fromBot).map(Reel::getShortcode).contains("bot-reel");
+    }
+
+    @Test
     @DisplayName("miniona przerwa już nie zatrzymuje")
     void claimNext_whenPauseHasEnded_returnsReel() {
 
@@ -261,6 +285,12 @@ class ReelQueueTest {
 
             throw new IllegalStateException("claimNext czekał na cudzą blokadę", ex);
         }
+    }
+
+    private void started(String shortcode, Instant startedAt) {
+
+        reel(shortcode).source(ReelSource.META_EXPORT).status(ReelStatus.DOWNLOADED)
+            .downloadStartedAt(startedAt).insert(jdbcClient);
     }
 
     private void pause(WorkerStep step, Instant until) {
