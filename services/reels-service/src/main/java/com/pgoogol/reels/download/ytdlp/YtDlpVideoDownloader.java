@@ -36,37 +36,35 @@ public class YtDlpVideoDownloader implements VideoDownloader {
 
         try {
 
-            return downloadToWorkDirectory(shortcode);
+            return runYtDlp(shortcode);
         } catch (IOException ex) {
 
-            log.error("Pobieranie nie ruszyło", ex);
+            log.error("Nie działa yt-dlp albo zapis na dysk", ex);
             return new Misconfigured("Nie działa yt-dlp albo zapis na dysk: " + ex.getMessage());
         } catch (InterruptedException ex) {
 
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Aplikacja się zamyka, pobieranie przerwane", ex);
+        } catch (RuntimeException ex) {
+
+            // bez tego rolka, na której coś się wywraca, wracałaby do kolejki bez końca
+            log.error("Nieoczekiwany błąd przy pobieraniu {}", shortcode.value(), ex);
+            return new Transient("Nieoczekiwany błąd: " + ex.getMessage());
         }
     }
 
-    private DownloadResult downloadToWorkDirectory(Shortcode shortcode)
-        throws IOException, InterruptedException {
+    private DownloadResult runYtDlp(Shortcode shortcode) throws IOException, InterruptedException {
 
-        Path workDirectory = videoStorage.openWorkDirectory();
-        try {
+        Path workDirectory = videoStorage.prepareWorkDirectory();
+        List<String> command = commandFactory.download(shortcode, workDirectory);
+        ProcessOutput output = processRunner.run(command, properties.timeout());
+        if (!output.succeeded()) {
 
-            List<String> command = commandFactory.download(shortcode, workDirectory);
-            ProcessOutput output = processRunner.run(command, properties.timeout());
-            if (!output.succeeded()) {
-
-                log.warn("yt-dlp nie pobrał {}: {}", shortcode.value(), output.stderr());
-                return errorClassifier.classify(output);
-            }
-            Path video = workDirectory.resolve(YtDlpCommandFactory.VIDEO_FILE);
-            return checkAndStore(shortcode, video, output);
-        } finally {
-
-            videoStorage.clearWorkDirectory();
+            log.warn("yt-dlp nie pobrał {}: {}", shortcode.value(), output.stderr());
+            return errorClassifier.classify(output);
         }
+        Path video = workDirectory.resolve(YtDlpCommandFactory.VIDEO_FILE);
+        return checkAndStore(shortcode, video, output);
     }
 
     private DownloadResult checkAndStore(Shortcode shortcode, Path video, ProcessOutput output)

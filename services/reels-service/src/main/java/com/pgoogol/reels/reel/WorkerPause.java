@@ -24,20 +24,15 @@ public class WorkerPause {
     @Column(nullable = false)
     private String reason;
 
-    @Column(name = "blocks_in_row", nullable = false)
-    private int blocksInRow;
-
     protected WorkerPause() {
 
     }
 
-    /** @param blocksInRow blokady od ostatniej odpowiedzi serwisu, z którym rozmawia worker */
-    public WorkerPause(WorkerStep worker, Instant pausedUntil, String reason, int blocksInRow) {
+    public WorkerPause(WorkerStep worker, Instant pausedUntil, String reason) {
 
         this.worker = Objects.requireNonNull(worker, "worker");
         this.pausedUntil = Objects.requireNonNull(pausedUntil, "pausedUntil");
         this.reason = Objects.requireNonNull(reason, "reason");
-        this.blocksInRow = blocksInRow;
     }
 
     public boolean isActiveAt(Instant now) {
@@ -58,10 +53,5 @@ public class WorkerPause {
     public String getReason() {
 
         return reason;
-    }
-
-    public int getBlocksInRow() {
-
-        return blocksInRow;
     }
 }

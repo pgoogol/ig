@@ -7,8 +7,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 
 /**
- * Harmonogramy workerów. Testy wyłączają je i wołają workery same, żeby praca w
- * tle nie zmieniała im danych.
+ * Praca w tle. Wyłączają ją testy, bo wołają workery same, i CI, żeby nie łączyć
+ * się z Instagramem.
  */
 @Configuration
 @EnableScheduling
@@ -16,16 +16,13 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
     matchIfMissing = true)
 public class SchedulingConfig {
 
-    /**
-     * Pobieranie trwa do kilku minut, więc ma własny wątek. Na wspólnym
-     * zatrzymałoby pozostałe harmonogramy.
-     */
-    @Bean(defaultCandidate = false)
-    public ThreadPoolTaskScheduler downloadScheduler() {
+    /** Wątków jest więcej niż zadań, więc długie pobieranie nie zatrzymuje pozostałych. */
+    @Bean
+    public ThreadPoolTaskScheduler taskScheduler() {
 
         ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
-        scheduler.setPoolSize(1);
-        scheduler.setThreadNamePrefix("download-");
+        scheduler.setPoolSize(4);
+        scheduler.setThreadNamePrefix("worker-");
         return scheduler;
     }
 }

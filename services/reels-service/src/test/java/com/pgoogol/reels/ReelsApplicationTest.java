@@ -50,7 +50,7 @@ class ReelsApplicationTest {
         // given
         when(ytDlpVersion.read()).thenReturn(Optional.of("2026.12.12"));
         Instant until = Instant.now().plusSeconds(600);
-        workerPauseRepository.save(new WorkerPause(WorkerStep.DOWNLOAD, until, "blokada", 1));
+        workerPauseRepository.save(new WorkerPause(WorkerStep.DOWNLOAD, until, "blokada"));
 
         // when / then
         mockMvc.perform(authorized(get("/actuator/health")))

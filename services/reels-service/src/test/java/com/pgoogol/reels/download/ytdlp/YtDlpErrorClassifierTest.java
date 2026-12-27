@@ -3,11 +3,8 @@ package com.pgoogol.reels.download.ytdlp;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
-import com.pgoogol.reels.domain.download.DownloadResult.Blocked;
-import com.pgoogol.reels.domain.download.DownloadResult.EmptyResponse;
-import com.pgoogol.reels.domain.download.DownloadResult.Failure;
+import com.pgoogol.reels.domain.download.DownloadResult;
 import com.pgoogol.reels.domain.download.DownloadResult.Misconfigured;
-import com.pgoogol.reels.domain.download.DownloadResult.NoVideo;
 import com.pgoogol.reels.domain.download.DownloadResult.Transient;
 import com.pgoogol.reels.domain.download.DownloadResult.Unavailable;
 import java.util.stream.Stream;
@@ -28,12 +25,12 @@ class YtDlpErrorClassifierTest {
     static Stream<Arguments> messagesFromYtDlp() {
 
         return Stream.of(
-            argumentSet("zdjęcie", NoVideo.class, """
+            argumentSet("zdjęcie", Unavailable.class, """
                 ERROR: [Instagram] BqvsDleB3lV: There is no video in this post"""),
-            argumentSet("karuzela ze zdjęciem na początku", NoVideo.class, """
+            argumentSet("karuzela ze zdjęciem na początku", Unavailable.class, """
                 ERROR: [Instagram] BoHkn14nbfJ: No video formats found!; please report this \
                 issue on  https://github.com/yt-dlp/yt-dlp/issues?q= , filling out the template"""),
-            argumentSet("usunięta rolka", EmptyResponse.class, """
+            argumentSet("usunięta rolka", Transient.class, """
                 ERROR: [Instagram] AAAAAAAAAAA: Instagram sent an empty media response. Check if \
                 this post is accessible in your browser without being logged-in. If it is not, \
                 then use --cookies-from-browser or --cookies for the authentication"""),
@@ -43,11 +40,11 @@ class YtDlpErrorClassifierTest {
             argumentSet("konto prywatne", Unavailable.class, """
                 ERROR: [Instagram] DehZj9wggt0: This content is only available for registered \
                 users who follow this account. Use --cookies for the authentication"""),
-            argumentSet("przekierowanie do logowania", Blocked.class, """
+            argumentSet("przekierowanie do logowania", Transient.class, """
                 ERROR: [Instagram] DehZj9wggt0: The webpage request was redirected to the login \
                 page. You have exceeded the rate-limit for accessing posts anonymously. Use \
                 --cookies for the authentication"""),
-            argumentSet("limit zapytań", Blocked.class, """
+            argumentSet("limit zapytań", Transient.class, """
                 ERROR: [Instagram] DehZj9wggt0: Unable to download webpage: HTTP Error 429: Too \
                 Many Requests (caused by <HTTPError 429: Too Many Requests>)"""),
             argumentSet("wyłączone proxy", Misconfigured.class, """
@@ -76,15 +73,15 @@ class YtDlpErrorClassifierTest {
     @ParameterizedTest
     @DisplayName("komunikat yt-dlp trafia do właściwej grupy")
     @MethodSource("messagesFromYtDlp")
-    void classify_whenMessageIsKnown_returnsMatchingFailure(Class<? extends Failure> expected,
-                                                            String error) {
+    void classify_whenMessageIsKnown_returnsMatchingResult(
+        Class<? extends DownloadResult> expected, String error) {
 
         // when
-        Failure failure = classifier.classify(failed(error));
+        DownloadResult result = classifier.classify(failed(error));
 
         // then
-        assertThat(failure).isInstanceOf(expected);
-        assertThat(failure.reason()).isNotBlank();
+        assertThat(result).isInstanceOf(expected)
+            .extracting("reason").asString().isNotBlank();
     }
 
     @Test
@@ -98,11 +95,11 @@ class YtDlpErrorClassifierTest {
             https://github.com/yt-dlp/yt-dlp/issues?q=""");
 
         // when
-        Failure failure = classifier.classify(output);
+        DownloadResult result = classifier.classify(output);
 
         // then
-        assertThat(failure.reason()).isEqualTo("""
-            Pobieranie się nie udało: Unable to download webpage: HTTP Error 502: Bad Gateway""");
+        assertThat(result).isEqualTo(new Transient("""
+            Pobieranie się nie udało: Unable to download webpage: HTTP Error 502: Bad Gateway"""));
     }
 
     @Test

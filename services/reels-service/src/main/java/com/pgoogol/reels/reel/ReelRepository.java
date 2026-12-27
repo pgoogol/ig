@@ -4,6 +4,7 @@ import com.pgoogol.reels.domain.model.ReelSource;
 import com.pgoogol.reels.domain.model.ReelStatus;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -51,6 +52,15 @@ public interface ReelRepository extends JpaRepository<Reel, UUID> {
     Optional<Reel> lockNextWaiting(String status, boolean withBacklog, Instant now);
 
     long countBySourceAndDownloadStartedAtAfter(ReelSource source, Instant since);
+
+    /** Rolki, po które ostatnio poszliśmy do Instagrama, od najnowszej. */
+    @Query("""
+        select r from Reel r
+        where r.downloadStartedAt is not null
+        order by r.downloadStartedAt desc
+        limit :count
+        """)
+    List<Reel> findLatestDownloads(int count);
 
     /** Kolejność musi być taka sama jak w {@link #lockNextWaiting}. */
     @Query(nativeQuery = true, value = """

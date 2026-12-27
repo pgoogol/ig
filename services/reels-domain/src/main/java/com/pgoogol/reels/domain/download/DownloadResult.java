@@ -3,6 +3,10 @@ package com.pgoogol.reels.domain.download;
 import java.time.Duration;
 import java.util.Optional;
 
+/**
+ * Osobny typ ma tylko to, po czym dzieje się coś innego. {@code reason} trafia do
+ * użytkownika, więc jest zdaniem po polsku.
+ */
 public sealed interface DownloadResult {
 
     /**
@@ -12,32 +16,18 @@ public sealed interface DownloadResult {
                       Duration duration) implements DownloadResult {
     }
 
-    /** {@code reason} trafia do użytkownika, więc jest zdaniem po polsku. */
-    sealed interface Failure extends DownloadResult {
-
-        String reason();
-    }
-
-    record NoVideo(String reason) implements Failure {
-    }
-
-    record Unavailable(String reason) implements Failure {
+    /** Ponowienie nic nie da, np. w poście nie ma filmu. */
+    record Unavailable(String reason) implements DownloadResult {
     }
 
     /**
-     * Instagram nie odesłał danych. Tak samo wygląda usunięta rolka i zablokowany
-     * adres, więc po jednej rolce nie da się tego rozstrzygnąć.
+     * Później może się udać. Tak wraca też odmowa Instagrama, bo usunięta rolka i
+     * zablokowany adres dają tę samą odpowiedź.
      */
-    record EmptyResponse(String reason) implements Failure {
-    }
-
-    record Blocked(String reason) implements Failure {
+    record Transient(String reason) implements DownloadResult {
     }
 
     /** Zawiniło otoczenie, a nie rolka: sieć, proxy, dysk albo ustawienia. */
-    record Misconfigured(String reason) implements Failure {
-    }
-
-    record Transient(String reason) implements Failure {
+    record Misconfigured(String reason) implements DownloadResult {
     }
 }

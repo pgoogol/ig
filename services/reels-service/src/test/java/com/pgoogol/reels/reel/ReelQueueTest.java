@@ -295,7 +295,7 @@ class ReelQueueTest {
 
     private void pause(WorkerStep step, Instant until) {
 
-        WorkerPause pause = new WorkerPause(step, until, "test", 0);
+        WorkerPause pause = new WorkerPause(step, until, "test");
         workerPauseRepository.saveAndFlush(pause);
     }
 

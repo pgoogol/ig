@@ -64,11 +64,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Bez REELS_DOWNLOAD_ENABLED=false worker pobierałby rolki z adresu GitHuba.
+      # Bez REELS_SCHEDULING_ENABLED=false worker pobierałby rolki z adresu GitHuba.
       - name: Zbuduj i uruchom
         run: |
           echo "REELS_API_TOKEN=$(openssl rand -hex 32)" > .env
-          echo "REELS_DOWNLOAD_ENABLED=false" >> .env
+          echo "REELS_SCHEDULING_ENABLED=false" >> .env
           docker compose up -d --build --wait
 
       - name: Aplikacja odpowiada

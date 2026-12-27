@@ -5,6 +5,6 @@ import com.pgoogol.reels.domain.ingest.Shortcode;
 
 public interface VideoDownloader {
 
-    /** Spodziewane niepowodzenia wracają jako {@link DownloadResult.Failure}, nie jako wyjątki. */
+    /** Niepowodzenie wraca jako wynik. Wyjątek oznacza tylko, że aplikacja się zamyka. */
     DownloadResult download(Shortcode shortcode);
 }

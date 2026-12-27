@@ -3,13 +3,16 @@ package com.pgoogol.reels.download;
 import static com.pgoogol.reels.reel.ReelRow.reel;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.pgoogol.reels.IntegrationTest;
-import com.pgoogol.reels.domain.download.DownloadResult.Blocked;
+import com.pgoogol.reels.domain.download.DownloadResult;
 import com.pgoogol.reels.domain.download.DownloadResult.Downloaded;
+import com.pgoogol.reels.domain.download.DownloadResult.Misconfigured;
+import com.pgoogol.reels.domain.download.DownloadResult.Transient;
 import com.pgoogol.reels.domain.ingest.Shortcode;
 import com.pgoogol.reels.domain.model.ReelStatus;
 import com.pgoogol.reels.domain.port.VideoDownloader;
@@ -17,7 +20,7 @@ import com.pgoogol.reels.reel.Reel;
 import com.pgoogol.reels.reel.ReelRepository;
 import java.time.Duration;
 import java.util.Optional;
-import org.junit.jupiter.api.BeforeEach;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,6 +30,10 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 @IntegrationTest
 class DownloadWorkerTest {
 
+    private static final DownloadResult VIDEO = new Downloaded("film.mp4", Optional.empty(),
+        Optional.empty(), Duration.ofSeconds(30));
+    private static final DownloadResult SILENCE = new Transient("cisza");
+
     @Autowired
     private DownloadWorker downloadWorker;
 
@@ -34,19 +41,10 @@ class DownloadWorkerTest {
     private VideoDownloader videoDownloader;
 
     @Autowired
-    private SilentReels silentReels;
-
-    @Autowired
     private ReelRepository reelRepository;
 
     @Autowired
     private JdbcClient jdbcClient;
-
-    @BeforeEach
-    void forgetSilentReels() {
-
-        silentReels.clear();
-    }
 
     @Test
     @DisplayName("pusta kolejka nie rusza Instagrama")
@@ -60,15 +58,13 @@ class DownloadWorkerTest {
     }
 
     @Test
-    @DisplayName("jedno wywołanie pobiera jedną rolkę")
+    @DisplayName("jedno wywołanie pobiera jedną, najstarszą rolkę")
     void downloadNext_whenTwoReelsWait_downloadsOnlyTheOldest() {
 
         // given
         reel("older-reel").age(Duration.ofHours(1)).insert(jdbcClient);
         reel("newer-reel").insert(jdbcClient);
-        when(videoDownloader.download(new Shortcode("older-reel"))).thenReturn(
-            new Downloaded("older-reel.mp4", Optional.empty(), Optional.empty(),
-                Duration.ofSeconds(30)));
+        when(videoDownloader.download(new Shortcode("older-reel"))).thenReturn(VIDEO);
 
         // when
         downloadWorker.downloadNext();
@@ -79,50 +75,65 @@ class DownloadWorkerTest {
     }
 
     @Test
-    @DisplayName("po blokadzie następna rolka nie rusza, bo przerwa leży w bazie")
-    void downloadNext_whenBlocked_leavesRemainingReelsInQueue() {
+    @DisplayName("trzy różne rolki z rzędu bez odpowiedzi zatrzymują pobieranie")
+    void downloadNext_whenThirdReelInRowFails_pausesDownloading() {
 
         // given
-        reel("first-reel").age(Duration.ofHours(1)).insert(jdbcClient);
-        reel("second-reel").insert(jdbcClient);
-        when(videoDownloader.download(any())).thenReturn(new Blocked("blokada"));
+        reelsWait(5);
+        when(videoDownloader.download(any())).thenReturn(SILENCE);
 
         // when
-        downloadWorker.downloadNext();
-        downloadWorker.downloadNext();
+        runTimes(5);
 
         // then
-        verify(videoDownloader).download(any());
-        assertThat(statusOf("first-reel")).isEqualTo(ReelStatus.NEW);
-        assertThat(statusOf("second-reel")).isEqualTo(ReelStatus.NEW);
+        verify(videoDownloader, times(3)).download(any());
     }
 
     @Test
-    @DisplayName("nieoczekiwany wyjątek zużywa próbę i nie gubi rolki")
-    void downloadNext_whenDownloaderThrows_retriesReelLater() {
+    @DisplayName("pobrana rolka zaczyna liczenie od nowa")
+    void downloadNext_whenSuccessSplitsFailures_countsFromSuccess() {
 
         // given
-        reel("broken-reel").insert(jdbcClient);
-        when(videoDownloader.download(any())).thenThrow(new IllegalArgumentException("zły JSON"));
+        reelsWait(8);
+        when(videoDownloader.download(any()))
+            .thenReturn(SILENCE, SILENCE, VIDEO, SILENCE, SILENCE, SILENCE);
 
         // when
-        downloadWorker.downloadNext();
+        runTimes(8);
 
         // then
-        Reel stored = stored("broken-reel");
-        assertThat(stored.getStatus()).isEqualTo(ReelStatus.NEW);
-        assertThat(stored.getAttempts()).isEqualTo(1);
-        assertThat(stored.getLastError()).contains("zły JSON");
+        verify(videoDownloader, times(6)).download(any());
+    }
+
+    @Test
+    @DisplayName("awaria otoczenia zatrzymuje pobieranie od razu")
+    void downloadNext_whenEnvironmentIsBroken_pausesAfterFirstReel() {
+
+        // given
+        reelsWait(2);
+        when(videoDownloader.download(any())).thenReturn(new Misconfigured("brak sieci"));
+
+        // when
+        runTimes(2);
+
+        // then
+        verify(videoDownloader).download(any());
+    }
+
+    private void reelsWait(int count) {
+
+        IntStream.range(0, count).mapToObj("reel-%d"::formatted)
+            .forEach(shortcode -> reel(shortcode).insert(jdbcClient));
+    }
+
+    private void runTimes(int count) {
+
+        IntStream.range(0, count).forEach(run -> downloadWorker.downloadNext());
     }
 
     private ReelStatus statusOf(String shortcode) {
 
-        Reel reel = stored(shortcode);
+        Reel reel = reelRepository.findByShortcode(shortcode).orElseThrow();
         return reel.getStatus();
-    }
-
-    private Reel stored(String shortcode) {
-
-        return reelRepository.findByShortcode(shortcode).orElseThrow();
     }
 }

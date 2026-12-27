@@ -11,8 +11,7 @@ import org.springframework.util.FileSystemUtils;
 
 /**
  * Film powstaje w katalogu roboczym i dopiero gotowy trafia do biblioteki, więc
- * nie ma w niej urwanych plików. Katalog roboczy jest jeden, bo pobieramy po
- * jednej rolce.
+ * nie ma w niej urwanych plików.
  */
 @Component
 @RequiredArgsConstructor
@@ -20,18 +19,13 @@ public class VideoStorage {
 
     private final YtDlpProperties properties;
 
-    /** Usuwa też to, co zostało po przerwanym pobieraniu. */
-    public Path openWorkDirectory() throws IOException {
+    /** Sprząta też po poprzednim pobieraniu, udanym i przerwanym. */
+    public Path prepareWorkDirectory() throws IOException {
 
-        clearWorkDirectory();
-        Path workDirectory = workDirectory();
-        return Files.createDirectories(workDirectory);
-    }
-
-    public void clearWorkDirectory() throws IOException {
-
-        Path workDirectory = workDirectory();
+        Path directory = properties.directory();
+        Path workDirectory = directory.resolve("tmp");
         FileSystemUtils.deleteRecursively(workDirectory);
+        return Files.createDirectories(workDirectory);
     }
 
     /** @return nazwa pliku w bibliotece */
@@ -43,11 +37,5 @@ public class VideoStorage {
         Files.move(video, target, StandardCopyOption.ATOMIC_MOVE,
             StandardCopyOption.REPLACE_EXISTING);
         return fileName;
-    }
-
-    private Path workDirectory() {
-
-        Path directory = properties.directory();
-        return directory.resolve("tmp");
     }
 }

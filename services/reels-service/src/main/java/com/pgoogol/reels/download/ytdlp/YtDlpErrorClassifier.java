@@ -1,10 +1,7 @@
 package com.pgoogol.reels.download.ytdlp;
 
-import com.pgoogol.reels.domain.download.DownloadResult.Blocked;
-import com.pgoogol.reels.domain.download.DownloadResult.EmptyResponse;
-import com.pgoogol.reels.domain.download.DownloadResult.Failure;
+import com.pgoogol.reels.domain.download.DownloadResult;
 import com.pgoogol.reels.domain.download.DownloadResult.Misconfigured;
-import com.pgoogol.reels.domain.download.DownloadResult.NoVideo;
 import com.pgoogol.reels.domain.download.DownloadResult.Transient;
 import com.pgoogol.reels.domain.download.DownloadResult.Unavailable;
 import java.util.List;
@@ -41,16 +38,16 @@ public class YtDlpErrorClassifier {
         new Rule("curl: \\((?:5|6|7|97)\\)|Unable to connect to proxy",
             detail -> new Misconfigured("Brak połączenia z siecią albo z proxy: " + detail)),
         new Rule("There is no video in this post|No video formats found",
-            detail -> new NoVideo("W tym poście nie ma filmu")),
+            detail -> new Unavailable("W tym poście nie ma filmu")),
         new Rule("Restricted Video|only available for registered users",
             detail -> new Unavailable("Instagram pokazuje tę rolkę tylko wybranym: " + detail)),
         new Rule("redirected to the login page|exceeded the rate-limit|HTTP Error 429",
-            detail -> new Blocked("Instagram ograniczył pobieranie bez logowania")),
+            detail -> new Transient("Instagram ograniczył pobieranie bez logowania")),
         new Rule("empty media response",
-            detail -> new EmptyResponse(
+            detail -> new Transient(
                 "Instagram nie odesłał rolki: została usunięta albo blokuje pobieranie")));
 
-    public Failure classify(ProcessOutput output) {
+    public DownloadResult classify(ProcessOutput output) {
 
         if (output.timedOut()) {
 
@@ -61,7 +58,7 @@ public class YtDlpErrorClassifier {
         return RULES.stream()
             .filter(rule -> rule.matches(stderr))
             .findFirst()
-            .map(rule -> rule.toFailure(detail))
+            .map(rule -> rule.toResult(detail))
             .orElseGet(() -> new Transient("Pobieranie się nie udało: " + detail));
     }
 
@@ -79,11 +76,11 @@ public class YtDlpErrorClassifier {
         return cleaned.substring(0, length);
     }
 
-    private record Rule(Pattern pattern, Function<String, Failure> failure) {
+    private record Rule(Pattern pattern, Function<String, DownloadResult> result) {
 
-        Rule(String regex, Function<String, Failure> failure) {
+        Rule(String regex, Function<String, DownloadResult> result) {
 
-            this(Pattern.compile(regex), failure);
+            this(Pattern.compile(regex), result);
         }
 
         boolean matches(String stderr) {
@@ -92,9 +89,9 @@ public class YtDlpErrorClassifier {
             return matcher.find();
         }
 
-        Failure toFailure(String detail) {
+        DownloadResult toResult(String detail) {
 
-            return failure.apply(detail);
+            return result.apply(detail);
         }
     }
 }

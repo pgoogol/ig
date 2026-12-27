@@ -9,7 +9,6 @@ import static org.mockito.Mockito.when;
 
 import com.pgoogol.reels.domain.download.DownloadResult;
 import com.pgoogol.reels.domain.download.DownloadResult.Downloaded;
-import com.pgoogol.reels.domain.download.DownloadResult.EmptyResponse;
 import com.pgoogol.reels.domain.download.DownloadResult.Misconfigured;
 import com.pgoogol.reels.domain.download.DownloadResult.Transient;
 import com.pgoogol.reels.domain.download.DownloadResult.Unavailable;
@@ -57,7 +56,7 @@ class YtDlpVideoDownloaderTest {
     }
 
     @Test
-    @DisplayName("gotowy film leży pod nazwą rolki, a katalog roboczy znika")
+    @DisplayName("gotowy film leży w bibliotece pod nazwą rolki")
     void download_whenYtDlpSucceeds_storesVideoWithMetadata() throws Exception {
 
         // given
@@ -71,7 +70,6 @@ class YtDlpVideoDownloaderTest {
         assertThat(result).isEqualTo(new Downloaded("DehZj9wggt0.mp4", Optional.of("natgeo"),
             Optional.of("Wilki 🐺"), Duration.ofMillis(41_767)));
         assertThat(directory).isDirectoryContaining("glob:**/DehZj9wggt0.mp4");
-        assertThat(directory.resolve("tmp")).doesNotExist();
     }
 
     @Test
@@ -91,8 +89,8 @@ class YtDlpVideoDownloaderTest {
     }
 
     @Test
-    @DisplayName("błąd yt-dlp wraca jako wynik i nie zostawia plików")
-    void download_whenYtDlpFails_returnsClassifiedFailure() throws Exception {
+    @DisplayName("błąd yt-dlp wraca jako wynik, a urwany plik nie trafia do biblioteki")
+    void download_whenYtDlpFails_returnsClassifiedResult() throws Exception {
 
         // given
         whenYtDlpRuns().thenAnswer(call -> {
@@ -105,8 +103,8 @@ class YtDlpVideoDownloaderTest {
         DownloadResult result = downloader.download(SHORTCODE);
 
         // then
-        assertThat(result).isInstanceOf(EmptyResponse.class);
-        assertThat(directory).isEmptyDirectory();
+        assertThat(result).isInstanceOf(Transient.class);
+        assertThat(directory).isDirectoryNotContaining("glob:**.mp4*");
     }
 
     @Test
@@ -134,7 +132,7 @@ class YtDlpVideoDownloaderTest {
 
         // then
         assertThat(result).isInstanceOf(Transient.class);
-        assertThat(directory).isEmptyDirectory();
+        assertThat(directory).isDirectoryNotContaining("glob:**.mp4");
     }
 
     @Test
@@ -162,6 +160,18 @@ class YtDlpVideoDownloaderTest {
 
         // when / then
         assertThat(downloader.download(SHORTCODE)).isInstanceOf(Misconfigured.class);
+    }
+
+    @Test
+    @DisplayName("nieczytelna odpowiedź yt-dlp to nieudana próba, a nie wyjątek")
+    void download_whenMetadataIsBroken_returnsTransient() throws Exception {
+
+        // given
+        whenYtDlpRuns().thenAnswer(call -> saveVideo("to nie jest JSON"));
+        whenFfprobeRuns().thenReturn(succeeded("5"));
+
+        // when / then
+        assertThat(downloader.download(SHORTCODE)).isInstanceOf(Transient.class);
     }
 
     @Test
