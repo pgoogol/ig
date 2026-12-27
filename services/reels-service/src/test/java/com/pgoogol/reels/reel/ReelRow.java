@@ -75,7 +75,7 @@ public final class ReelRow {
         return this;
     }
 
-    public ReelRow chatId(long value) {
+    public ReelRow chatId(Long value) {
 
         chatId = value;
         return this;

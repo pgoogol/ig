@@ -39,7 +39,11 @@ public class AnalysisOutcomeService {
         Instant now = clock.instant();
         switch (outcome) {
 
-            case Analyzed analyzed -> reel.completeAnalysis(analyzed, now);
+            case Analyzed analyzed -> {
+
+                reel.completeAnalysis(analyzed, now);
+                reelQueue.endOutage(WorkerStep.ANALYSIS);
+            }
             case Transient(String reason) ->
                 reelQueue.retryLater(reel, WorkerStep.ANALYSIS, RETRIES, reason);
             case ServiceUnavailable(String reason) -> {

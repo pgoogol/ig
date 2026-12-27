@@ -7,6 +7,7 @@ import com.pgoogol.reels.domain.retry.RetryPolicy;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -83,8 +84,37 @@ public class ReelQueue {
 
         Instant now = clock.instant();
         Instant until = now.plus(PAUSE);
-        workerPauseRepository.save(new WorkerPause(step, until, reason));
+        WorkerPause pause = workerPauseRepository.findById(step)
+            .orElseGet(() -> new WorkerPause(step, until, reason));
+        pause.renew(until, reason);
+        workerPauseRepository.save(pause);
         log.warn("Krok {} wstrzymany do {}: {}", step, until, reason);
+    }
+
+    /** Udany krok kończy awarię, więc następna przerwa będzie już nową i obudzi alarm. */
+    @Transactional
+    public void endOutage(WorkerStep step) {
+
+        workerPauseRepository.deleteById(step);
+    }
+
+    @Transactional(readOnly = true)
+    public QueueStatus getStatus() {
+
+        Instant now = clock.instant();
+        Instant dayAgo = now.minus(Duration.ofDays(1));
+        long toDownload = countReels(WorkerStep.DOWNLOAD);
+        long toAnalyze = countReels(WorkerStep.ANALYSIS);
+        long downloadedLastDay = reelRepository.countByDownloadedAtAfter(dayAgo);
+        List<WorkerPause> pauses = workerPauseRepository.findByPausedUntilAfter(now);
+        return new QueueStatus(toDownload, toAnalyze, downloadedLastDay, pauses);
+    }
+
+    /** Razem z rolką, nad którą krok właśnie pracuje. */
+    private long countReels(WorkerStep step) {
+
+        List<ReelStatus> statuses = List.of(step.waiting(), step.working());
+        return reelRepository.countByStatusIn(statuses);
     }
 
     /**

@@ -53,6 +53,28 @@ public interface ReelRepository extends JpaRepository<Reel, UUID> {
 
     long countBySourceAndDownloadStartedAtAfter(ReelSource source, Instant since);
 
+    long countByDownloadedAtAfter(Instant since);
+
+    long countByStatusIn(List<ReelStatus> statuses);
+
+    /** Najstarszy wynik, na który czeka czat. */
+    @Query("""
+        select r from Reel r
+        where r.chatId is not null and r.status in (ANALYZED, FAILED)
+        order by r.updatedAt
+        limit 1
+        """)
+    Optional<Reel> findNextToNotify();
+
+    /** Rolka wysłana w międzyczasie od nowa zatrzymuje odbiorcę, bo na jej wynik ktoś czeka. */
+    @Modifying
+    @Query("""
+        update versioned Reel r
+        set r.chatId = null
+        where r.shortcode = :shortcode and r.status in (ANALYZED, FAILED)
+        """)
+    void markNotified(String shortcode);
+
     /** Rolki, po które ostatnio poszliśmy do Instagrama, od najnowszej. */
     @Query("""
         select r from Reel r

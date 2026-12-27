@@ -15,6 +15,7 @@ import com.pgoogol.reels.domain.model.ReelStatus;
 import com.pgoogol.reels.domain.model.WorkerStep;
 import com.pgoogol.reels.reel.Reel;
 import com.pgoogol.reels.reel.ReelAnalysis;
+import com.pgoogol.reels.reel.ReelQueue;
 import com.pgoogol.reels.reel.ReelRepository;
 import com.pgoogol.reels.reel.WorkerPause;
 import com.pgoogol.reels.reel.WorkerPauseRepository;
@@ -35,6 +36,9 @@ class AnalysisOutcomeServiceTest {
 
     @Autowired
     private AnalysisOutcomeService outcomeService;
+
+    @Autowired
+    private ReelQueue reelQueue;
 
     @Autowired
     private ReelRepository reelRepository;
@@ -67,6 +71,24 @@ class AnalysisOutcomeServiceTest {
             () -> assertThat(analysis.getContentType()).isEqualTo("Trening"),
             () -> assertThat(analysis.getModel()).isEqualTo("gemini-test"),
             () -> assertThat(analysis.getPromptVersion()).isEqualTo("v1"));
+    }
+
+    @Test
+    @DisplayName("udana analiza kończy awarię")
+    void save_whenAnalyzed_endsOutage() {
+
+        // given
+        working(0);
+        reelQueue.pause(WorkerStep.ANALYSIS, "limit");
+        reelQueue.pause(WorkerStep.DOWNLOAD, "blokada");
+
+        // when
+        save(AnalysisFixtures.note());
+
+        // then
+        assertThat(workerPauseRepository.findAll()).singleElement()
+            .extracting(WorkerPause::getWorker)
+            .isEqualTo(WorkerStep.DOWNLOAD);
     }
 
     @Test

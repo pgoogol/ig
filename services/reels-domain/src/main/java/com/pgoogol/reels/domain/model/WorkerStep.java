@@ -6,16 +6,24 @@ package com.pgoogol.reels.domain.model;
  */
 public enum WorkerStep {
 
-    DOWNLOAD(ReelStatus.NEW, ReelStatus.DOWNLOADING),
-    ANALYSIS(ReelStatus.DOWNLOADED, ReelStatus.ANALYZING);
+    DOWNLOAD("Pobieranie", ReelStatus.NEW, ReelStatus.DOWNLOADING),
+    ANALYSIS("Analiza", ReelStatus.DOWNLOADED, ReelStatus.ANALYZING);
 
+    private final String label;
     private final ReelStatus waiting;
     private final ReelStatus working;
 
-    WorkerStep(ReelStatus waiting, ReelStatus working) {
+    WorkerStep(String label, ReelStatus waiting, ReelStatus working) {
 
+        this.label = label;
         this.waiting = waiting;
         this.working = working;
+    }
+
+    /** Nazwa, którą widzi użytkownik. */
+    public String label() {
+
+        return label;
     }
 
     public ReelStatus waiting() {

@@ -24,6 +24,9 @@ public class WorkerPause {
     @Column(nullable = false)
     private String reason;
 
+    @Column(nullable = false)
+    private boolean notified;
+
     protected WorkerPause() {
 
     }
@@ -33,6 +36,14 @@ public class WorkerPause {
         this.worker = Objects.requireNonNull(worker, "worker");
         this.pausedUntil = Objects.requireNonNull(pausedUntil, "pausedUntil");
         this.reason = Objects.requireNonNull(reason, "reason");
+    }
+
+    /** Ten sam powód z rzędu to wciąż ta sama awaria, więc czat już o niej wie. */
+    void renew(Instant until, String newReason) {
+
+        notified = notified && Objects.equals(reason, newReason);
+        pausedUntil = until;
+        reason = newReason;
     }
 
     public boolean isActiveAt(Instant now) {

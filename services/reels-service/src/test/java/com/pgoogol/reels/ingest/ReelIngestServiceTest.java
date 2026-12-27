@@ -111,7 +111,7 @@ class ReelIngestServiceTest {
     }
 
     @Test
-    @DisplayName("gotowa rolka zostaje gotowa")
+    @DisplayName("gotowa rolka zostaje gotowa, a czat dostanie jej notatkę")
     void submit_whenReelIsAnalyzed_returnsAlreadyAnalyzed() {
 
         // given
@@ -121,8 +121,11 @@ class ReelIngestServiceTest {
         SubmitResult result = reelIngestService.submit(SHORTCODE, ReelSource.TELEGRAM, null, CHAT);
 
         // then
-        assertThat(result).isEqualTo(new AlreadyAnalyzed());
-        assertThat(storedStatus()).isEqualTo(ReelStatus.ANALYZED);
+        Reel stored = stored();
+        assertAll(
+            () -> assertThat(result).isEqualTo(new AlreadyAnalyzed()),
+            () -> assertThat(stored.getStatus()).isEqualTo(ReelStatus.ANALYZED),
+            () -> assertThat(stored.getChatId()).isEqualTo(CHAT));
     }
 
     @Test
