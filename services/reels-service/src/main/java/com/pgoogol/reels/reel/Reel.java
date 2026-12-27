@@ -1,10 +1,12 @@
 package com.pgoogol.reels.reel;
 
+import com.pgoogol.reels.domain.analysis.AnalysisOutcome.Analyzed;
 import com.pgoogol.reels.domain.download.DownloadResult.Downloaded;
 import com.pgoogol.reels.domain.model.ReelSource;
 import com.pgoogol.reels.domain.model.ReelStatus;
 import com.pgoogol.reels.domain.model.WorkerStep;
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -77,8 +79,8 @@ public class Reel {
     @Column(name = "downloaded_at")
     private Instant downloadedAt;
 
-    @Column(name = "content_type")
-    private String contentType;
+    @Embedded
+    private ReelAnalysis analysis;
 
     @Column(name = "chat_id")
     private Long chatId;
@@ -117,7 +119,6 @@ public class Reel {
 
     public void completeDownload(Downloaded video, Instant now) {
 
-        status = ReelStatus.DOWNLOADED;
         videoPath = video.fileName();
         author = video.author().orElse(null);
         caption = video.caption().orElse(null);
@@ -125,9 +126,14 @@ public class Reel {
         durationSeconds = Math.toIntExact(duration.toSeconds());
         downloadedAt = now;
         attempts = 0;
-        lastError = null;
-        claimedAt = null;
-        updatedAt = now;
+        moveTo(ReelStatus.DOWNLOADED, null, now);
+    }
+
+    public void completeAnalysis(Analyzed analyzed, Instant now) {
+
+        analysis = new ReelAnalysis(analyzed);
+        attempts = 0;
+        moveTo(ReelStatus.ANALYZED, null, now);
     }
 
     /** Nieudana próba, po której rolka czeka na swoją porę. */
@@ -141,17 +147,20 @@ public class Reel {
     /** Rolka wraca do kolejki bez straty próby, bo to nie ona zawiniła. */
     public void returnToQueue(WorkerStep step, String reason, Instant now) {
 
-        status = step.waiting();
-        lastError = reason;
-        claimedAt = null;
-        updatedAt = now;
+        moveTo(step.waiting(), reason, now);
     }
 
     public void fail(String reason, Instant now) {
 
-        status = ReelStatus.FAILED;
         attempts++;
-        lastError = reason;
+        moveTo(ReelStatus.FAILED, reason, now);
+    }
+
+    /** Wspólne zakończenie kroku, udane i nieudane. */
+    private void moveTo(ReelStatus next, @Nullable String error, Instant now) {
+
+        status = next;
+        lastError = error;
         claimedAt = null;
         updatedAt = now;
     }
@@ -159,7 +168,6 @@ public class Reel {
     public void requeue(ReelSource newSource, @Nullable String newCollection,
                         @Nullable Long newChatId, Instant now) {
 
-        status = ReelStatus.NEW;
         source = newSource;
         chatId = newChatId;
         if (Objects.nonNull(newCollection)) {
@@ -168,10 +176,8 @@ public class Reel {
         }
         attempts = 0;
         nextAttemptAt = null;
-        claimedAt = null;
-        lastError = null;
         notifiedAt = null;
-        updatedAt = now;
+        moveTo(ReelStatus.NEW, null, now);
     }
 
     /**
@@ -199,11 +205,6 @@ public class Reel {
         }
         updatedAt = now;
         return promoted;
-    }
-
-    public UUID getId() {
-
-        return id;
     }
 
     public String getShortcode() {
@@ -276,9 +277,9 @@ public class Reel {
         return downloadedAt;
     }
 
-    public @Nullable String getContentType() {
+    public @Nullable ReelAnalysis getAnalysis() {
 
-        return contentType;
+        return analysis;
     }
 
     public @Nullable Long getChatId() {

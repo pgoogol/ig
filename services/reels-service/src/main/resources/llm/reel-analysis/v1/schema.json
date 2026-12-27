@@ -1,0 +1,80 @@
+{
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "string"
+    },
+    "suggestedType": {
+      "type": ["string", "null"],
+      "description": "Tylko dla typu OTHER: rodzaj materiału w jednym lub dwóch słowach, np. Recenzja, Podróże. Dla pozostałych typów null."
+    },
+    "title": {
+      "type": "string",
+      "description": "Nazwa dania albo temat, bez emoji"
+    },
+    "summary": {
+      "type": "string",
+      "description": "Jedno lub dwa zdania o tym, co jest w rolce"
+    },
+    "points": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "tags": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Od dwóch do pięciu słów, po których łatwo znaleźć tę notatkę, małymi literami"
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Na ile notatka oddaje treść rolki"
+    },
+    "recipe": {
+      "type": ["object", "null"],
+      "properties": {
+        "servings": {
+          "type": ["integer", "null"],
+          "description": "Liczba porcji albo sztuk"
+        },
+        "totalTimeMin": {
+          "type": ["integer", "null"],
+          "description": "Łączny czas w minutach"
+        },
+        "ingredients": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "amount": {
+                "type": ["string", "null"],
+                "description": "Sama liczba lub zakres, np. 400, 1/2, 2-3"
+              },
+              "unit": {
+                "type": ["string", "null"],
+                "description": "Jednostka odmieniona do liczby, np. g, 4 szklanki, 1/2 łyżeczki, 2 ząbki; samo słowo, bez liczby"
+              },
+              "note": {
+                "type": ["string", "null"],
+                "description": "Uwaga o składniku, np. pokrojony w kostkę, do dekoracji"
+              }
+            },
+            "required": ["name", "amount", "unit", "note"]
+          }
+        },
+        "steps": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "missingInfo": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      },
+      "required": ["servings", "totalTimeMin", "ingredients", "steps", "missingInfo"]
+    }
+  },
+  "required": ["type", "suggestedType", "title", "summary", "points", "tags", "confidence", "recipe"]
+}

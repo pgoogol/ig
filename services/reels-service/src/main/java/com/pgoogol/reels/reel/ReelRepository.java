@@ -84,7 +84,7 @@ public interface ReelRepository extends JpaRepository<Reel, UUID> {
 
     @Query("""
         select r from Reel r
-        where (:type is null or r.contentType = :type)
+        where (:type is null or r.analysis.contentType = :type)
           and (:collection is null or r.collection = :collection)
           and (:status is null or r.status = :status)
           and (:source is null or r.source = :source)
