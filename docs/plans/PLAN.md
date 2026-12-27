@@ -149,16 +149,23 @@ Porty w domenie: `VideoDownloader`, `ContentAnalyzer`, `ResultSender`. Wyniki kr
 
 **Gałąź:** `etap-3-analiza`
 
-1. Domena: `AnalysisResult`, `Recipe`, `Ingredient`, `Tip`, `Workout` według schematu z dokumentu. Dla typu OTHER Gemini podaje też `suggestedType`, czyli krótką nazwę rodzaju materiału. Po 10–20 rolkach w etapie 4 i po imporcie w etapie 6 zobaczymy, jakie nazwy się powtarzają, i dopiszemy je do słownika. Własną klasę ma tylko typ z własnymi polami.
-2. Port `ContentAnalyzer` zwraca `AnalysisOutcome`: `Analyzed`, `InvalidResponse`, `Transient` albo `DailyLimitReached`.
-3. `GeminiAnalyzer` na SDK `google-genai`: wysyła plik przez Files API, czeka na gotowość, prosi o JSON według schematu, sprawdza odpowiedź i usuwa plik także po błędzie. Całość w 5 minut.
-4. Prompt w `resources/llm/reel-analysis/v1/`, wersja w konfiguracji. Listę dozwolonych typów bierze ze słownika `content_type`. Opis rolki trafia do promptu jako dane, nie instrukcje.
-5. `AnalysisWorker` w tych samych trzech krokach co `DownloadWorker`. 429 i 5xx: po 1 min, 10 min i 1 h. Zły JSON: jedno ponowienie. Dzienny limit wstrzymuje cały worker do północy czasu pacyficznego, żeby kolejne rolki nie traciły prób.
-6. `RecipeFormatter` i wspólny formatter dla reszty. Endpoint `GET /reels/api/v1/reels/{shortcode}/markdown`.
+1. Domena: `AnalysisResult` wspólny dla wszystkich typów (tytuł, podsumowanie, punkty, tagi) oraz `Recipe` i `Ingredient`, bo własne pola ma tylko przepis. Dla typu OTHER Gemini podaje też `suggestedType`, czyli krótką nazwę rodzaju materiału. Po 10–20 rolkach w etapie 4 i po imporcie w etapie 6 zobaczymy, jakie nazwy się powtarzają, i dopiszemy je do słownika.
+2. Port `ContentAnalyzer` zwraca `AnalysisOutcome`: `Analyzed`, `Transient` albo `ServiceUnavailable`. Jeden typ to jedna reakcja.
+3. `GeminiAnalyzer` na SDK `google-genai` i Interactions API: wysyła film przez Files API, czeka, aż Google go przetworzy, prosi o JSON według schematu, sprawdza odpowiedź i kasuje film, także po błędzie. Jedno zapytanie trwa najwyżej 5 minut.
+4. Prompt w `resources/llm/reel-analysis/v1/`, wersja w konfiguracji. Instrukcja jest stała, a typy ze słownika `content_type` trafiają do schematu. Opis rolki idzie obok filmu jako JSON, więc to dane, nie instrukcje.
+5. `AnalysisWorker` w tych samych trzech krokach co `DownloadWorker`, a `AnalysisOutcomeService` zapisuje wynik:
 
-**Testy:** WireMock dla każdego błędu, sprawdzanie schematu, formattery na przykładowych wynikach, usuwanie pliku po błędzie.
+   | Wynik | Kiedy | Co się dzieje |
+   |---|---|---|
+   | `Analyzed` | odpowiedź pasuje do schematu | notatka w bazie, ANALYZED |
+   | `Transient` | przeciążenie, limit na minutę, timeout, zły JSON, odmowa z powodu treści | ponowienie po 1 min, 10 min, 1 h i 24 h, potem FAILED |
+   | `ServiceUnavailable` | dzienny limit, zły klucz albo model, brak sieci | analiza staje na 30 min, rolka nie traci próby |
 
-**Sprawdzasz:** trzy przepisy mają składniki, kroki i `missingInfo`. Pokazuję ci te same rolki z `gemini-3.8-flash` i `gemini-3.5-flash-lite`, a ty wybierasz domyślny model. Oba mają darmowy tier, a dzienny limit odczytasz w AI Studio.
+6. `MarkdownFormatter`: układ przepisu i wspólny układ dla reszty. Endpoint `GET /reels/api/v1/reels/{shortcode}/markdown`.
+
+**Testy:** WireMock dla każdego błędu, zgodność schematu z klasami, formatter na przykładowych wynikach, kasowanie filmu po błędzie.
+
+**Sprawdzasz:** trzy przepisy mają składniki, kroki i `missingInfo`. Porównuję te same rolki w `gemini-helium` i `gemini-3.5-flash-lite`, a ty wybierasz domyślny model. Oba mają darmowy tier, a dzienny limit odczytasz w AI Studio.
 
 ## Etap 4: bot Telegram (MVP)
 
@@ -181,6 +188,7 @@ Porty w domenie: `VideoDownloader`, `ContentAnalyzer`, `ResultSender`. Wyniki kr
 
 1. Backend:
    - migracja `wyszukiwanie`: kolumna `search_text` bez wielkich liter i polskich znaków, więc „zurek" znajdzie „żurek". Zawiera tytuł, składniki, tagi, opis i autora
+   - wynik analizy w `GET …/{shortcode}` i tytuł notatki na liście
    - parametr `q` na liście, `GET …/{shortcode}/video` z przewijaniem (Range), `POST …/{shortcode}/retry`, `GET /reels/api/v1/queue`, `GET /reels/api/v1/content-types` z nazwami do filtra
    - logowanie jednym hasłem: skrót BCrypt w zmiennej środowiskowej, sesja, CSRF, blokada po serii błędnych prób. Token Bearer zostaje dla rozszerzenia
 2. Front, `apps/web/src/features/reels`: typy z kontraktu, TanStack Query, `react-hook-form` z `zod`.
@@ -206,6 +214,9 @@ Porty w domenie: `VideoDownloader`, `ContentAnalyzer`, `ResultSender`. Wyniki kr
 2. `MetaExportParser` w domenie: zapisane posty i kolekcje, z limitem rozmiaru i liczby plików w archiwum.
 3. `POST /reels/api/v1/imports/meta` z parametrem `collections` i formularz w widoku: wgranie, wybór kolekcji, podsumowanie.
 4. Bot wysyła liczbę dodanych i pominiętych.
+5. Osobny dzienny limit analiz z importu, tak jak przy pobieraniu. Bez niego zaległe rolki zużyją rano całą darmową pulę Gemini i nowy link z bota poczeka do następnego dnia.
+
+**Do decyzji przed etapem:** przy 20 darmowych zapytaniach dziennie 300 zaległych rolek zajmie ponad dwa tygodnie. Szybciej będzie z `gemini-3.5-flash-lite` albo na płatnym tierze, gdzie rolka kosztuje ok. 0,035 $ w Helium i 0,007 $ we Flash-Lite.
 
 **Testy:** próbka eksportu, duplikaty, wybrane kolekcje, uszkodzony i zbyt duży ZIP.
 
@@ -294,3 +305,15 @@ Wariant AWS, Kafka, wielu użytkowników oraz przekazywanie przepisów do `kitch
 - Z karuzeli bierzemy tylko pierwszy element. Gdy jest nim zdjęcie, rolka trafia do FAILED, nawet jeśli dalej jest film.
 - Proxy, które przyjmuje połączenie i milczy, daje zwykły timeout, więc rolka traci próbę. W etapie 7 trzeba sprawdzić, czy tak samo zachowuje się wyłączony exit node.
 - Nadal nie sprawdziliśmy pobierania z Oracle ani przez exit node w domu.
+
+## Wyniki etapu 3 (27.12.2026)
+
+- Cztery publiczne posty (trzy przepisy i porada) przeszły w Compose całą drogę od linku do notatki. Trzy miały ją 22–46 sekund po pobraniu, a czwarta dostała 503 i sama wróciła do Gemini po minucie.
+- Domyślny model to na razie `gemini-helium`, najnowszy z darmowym tierem. Google wydał Gemini 4 już po ułożeniu planu, więc zastąpił w porównaniu `gemini-3.8-flash`. `gemini-3.5-flash-lite` odpowiada w 4–8 sekund, ale zgubił całe nadzienie ciastek i nie zgłosił braków.
+- Helium pracuje na poziomie myślenia `low`. Domyślny poziom dał prawie taką samą notatkę po 203 sekundach zamiast 27.
+- Rozmawiamy z Gemini przez Interactions API, bo Google uznaje już `generateContent` za starszą drogę.
+- Darmowy Gemini bywa przeciążony: z 16 zapytań do Helium cztery wróciły z 503, a jedno nie dało odpowiedzi przez 4 minuty. Stąd dodatkowe ponowienie po dobie.
+- Prawdziwy dzienny limit ma ten sam kod co limit na minutę, inaczej niż podaje dokumentacja. Rozpoznajemy go po treści. Zmierzyliśmy go na `gemini-3.6-flash`: 20 zapytań dziennie i 5 na minutę, a odmowy też się liczą. Limit Helium widać w AI Studio.
+- Po dziennym limicie analiza próbuje co 30 minut, zamiast czekać do północy czasu pacyficznego. Kosztuje to jedną próbną wysyłkę filmu na pół godziny, ale po zmianie modelu albo klucza praca rusza sama.
+- Zabicie aplikacji w trakcie analizy nie gubi rolki. Film zostaje wtedy na serwerach Google i znika po 48 godzinach.
+- `.dockerignore` pomija pliki `.md`, więc prompt leży w `prompt.txt`.

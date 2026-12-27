@@ -19,7 +19,7 @@ paths:
 | System | Port in `reels-domain` | Adapter package in `reels-service` |
 |---|---|---|
 | Instagram (yt-dlp) | `VideoDownloader` | `download/ytdlp` |
-| Gemini | `ContentAnalyzer` | `analysis` |
+| Gemini | `ContentAnalyzer` | `analysis/gemini` |
 | Telegram | `ResultSender` | `telegram` |
 
 - Provider SDK types never leave their adapter package.
@@ -35,6 +35,9 @@ paths:
 | `api` | only what every resource shares, e.g. `PageResponse` |
 | `download` | download worker, saving the outcome |
 | `download/ytdlp` | everything that knows about yt-dlp; depends only on the domain |
+| `analysis` | analysis worker, saving the outcome |
+| `analysis/gemini` | everything that knows about Gemini; depends only on the domain |
+| `reel` | the reel, its queue and repositories, the dictionary of content types |
 | `shared/exception` | `AppException`, error codes, `GlobalExceptionHandler`, `ErrorResponse` |
 | `shared/tracing` | request identifier for logs and error responses |
 | `security` | authentication filters and their properties |
@@ -82,16 +85,42 @@ does; every other type uses the common result and the common formatter.
 - CI runs the application with `REELS_SCHEDULING_ENABLED=false`.
 - Never commit cookies, downloaded videos or the Meta export.
 
+## Asking Gemini
+
+- The prompt and the response schema live in `llm/reel-analysis/<version>/`. The version
+  is saved with every note. Once users have notes made with it, change the prompt by
+  adding a new directory.
+- The instruction is constant. What differs between reels, the caption and the
+  collection, goes next to the video as JSON, and the instruction calls it data. Never
+  paste a caption into the instruction.
+- The model chooses only from the types in `content_type`. They reach the schema as an
+  enum.
+- In the schema every field is required. A missing value is `null`, never a missing
+  field. Field names match the records in `reels-domain`.
+- Every question deletes its video from Google, also after an error, and sets
+  `store=false`.
+- The SDK makes one attempt and only the queue retries. A refused request counts towards
+  the daily limit too, and on the free tier that was 20 a day for `gemini-3.6-flash`.
+- Do not trust the documented error codes. The daily and the per-minute limit share one
+  code and differ only in the message. Check a new case against the real API.
+- Set no `temperature` or `top_p`. Current models ignore them.
+- Tests check the code, not the answers. After changing the model, the prompt or the
+  schema, try them on real reels.
+- `.dockerignore` leaves out every `.md` file, so nothing the application reads may have
+  that extension.
+
 ## Workers
 
 - A worker has three steps and no rules of its own: claim a reel, call the port, save
   the outcome. The outcome service decides what happens after a failure.
 - **One result type per reaction.** Causes that end the same way share a type and
   differ only in `reason`.
-- One retry schedule and one pause length per worker. Add another only after the first
+- One retry schedule per worker and one pause length for all of them. `ReelQueue` applies
+  both, so an outcome service only chooses the reaction. Add another only after the first
   one has failed on real reels.
 - No failure may keep one reel at the head of the queue forever. A reel returns without
-  using an attempt only when the cause lies outside it: network, proxy, disk, settings.
+  using an attempt only when the cause lies outside it: network, proxy, disk, settings,
+  a daily limit.
 - Ask the table before you keep a list in memory. The three latest downloads show
   whether Instagram blocks us, also after a restart.
 - All `@Scheduled` methods share `taskScheduler`. Keep its pool larger than the number
@@ -103,7 +132,8 @@ does; every other type uses the common result and the common formatter.
 |---|---|
 | no Spring, Jackson or SDK in the domain | `bannedDependencies` in `reels-domain`, `ArchitectureTest` |
 | SDKs and processes only in their adapter | `ArchitectureTest` |
-| `download/ytdlp` depends only on the domain | `ArchitectureTest` |
+| `download/ytdlp` and `analysis/gemini` depend only on the domain | `ArchitectureTest` |
+| the response schema has the fields of the domain records | `AnalysisPromptTest` |
 | content of `config`, `shared` and `shared/exception` | `ArchitectureTest` |
 | one exception class | `ArchitectureTest` |
 | content type only from the dictionary | foreign key in `reel` |
