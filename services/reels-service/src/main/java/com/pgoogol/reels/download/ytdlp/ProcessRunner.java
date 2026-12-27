@@ -72,9 +72,15 @@ public class ProcessRunner {
         }
     }
 
-    /** Samo zabicie yt-dlp zostawiłoby jego ffmpeg. Zakończonemu procesowi nic nie robi. */
+    /** Samo zabicie yt-dlp zostawiłoby jego ffmpeg. */
     private static void killTree(Process process) {
 
+        // na Linuksie destroyForcibly zamyka strumienie także po końcu procesu, a my
+        // możemy jeszcze czytać jego wyjście
+        if (!process.isAlive()) {
+
+            return;
+        }
         List<ProcessHandle> children = process.descendants().toList();
         process.destroyForcibly();
         children.forEach(ProcessHandle::destroyForcibly);

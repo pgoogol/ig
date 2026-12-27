@@ -80,6 +80,8 @@ does; every other type uses the common result and the common formatter.
   Edit `requirements.in`, then regenerate the file.
 - A child process gets only the variables listed in `ProcessRunner`. Our token and
   database password never reach it.
+- Kill only a process that is still running. On Linux `destroyForcibly()` closes the
+  streams of a finished one too, and a loaded machine may still be reading them.
 - yt-dlp reports the cause only as text. After every version bump compare its
   messages with `YtDlpErrorClassifierTest`.
 - CI runs the application with `REELS_SCHEDULING_ENABLED=false`.

@@ -83,6 +83,8 @@ wspólnego wyniku i wspólnego formattera.
   `deploy/ytdlp/requirements.txt`. Zmieniaj `requirements.in`, potem wygeneruj plik.
 - Proces potomny dostaje tylko zmienne wypisane w `ProcessRunner`. Nasz token i hasło
   bazy nigdy do niego nie trafiają.
+- Zabijaj tylko proces, który jeszcze działa. Na Linuksie `destroyForcibly()` zamyka
+  strumienie także zakończonemu, a obciążony komputer może je jeszcze czytać.
 - yt-dlp podaje przyczynę tylko w tekście. Po każdej zmianie wersji porównaj jego
   komunikaty z `YtDlpErrorClassifierTest`.
 - CI uruchamia aplikację z `REELS_SCHEDULING_ENABLED=false`.

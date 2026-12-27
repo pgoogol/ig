@@ -10,9 +10,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -60,6 +65,24 @@ class ProcessRunnerTest {
         // then
         assertThat(output.stdout()).isEqualTo("koniec");
         assertThat(output.stderr()).hasSize(ProcessRunner.MAX_OUTPUT_BYTES);
+    }
+
+    @Test
+    @DisplayName("wyjście nie ginie, gdy proces skończy się, zanim zaczniemy je czytać")
+    void run_whenProcessEndsBeforeReading_returnsOutput() throws Exception {
+
+        // given
+        AtomicBoolean busy = new AtomicBoolean(true);
+        int carriers = Runtime.getRuntime().availableProcessors();
+        IntStream.range(0, carriers).forEach(index -> occupyCarrier(busy));
+        Executor later = CompletableFuture.delayedExecutor(2, TimeUnit.SECONDS);
+        later.execute(() -> busy.set(false));
+
+        // when
+        ProcessOutput output = runner.run(FakeProcess.command("answer"), LONG);
+
+        // then
+        assertThat(output).isEqualTo(new ProcessOutput(0, "wynik -1", "uwaga", false));
     }
 
     @Test
@@ -117,6 +140,18 @@ class ProcessRunnerTest {
         // when / then
         assertThatThrownBy(() -> runner.run(List.of("nie-ma-takiego-programu"), LONG))
             .isInstanceOf(IOException.class);
+    }
+
+    /** Czytamy na wątkach wirtualnych, więc odczyt ruszy, gdy zwolnią się ich nośniki. */
+    private static void occupyCarrier(AtomicBoolean busy) {
+
+        Thread.ofVirtual().start(() -> {
+
+            while (busy.get()) {
+
+                Thread.onSpinWait();
+            }
+        });
     }
 
     private static boolean isAlive(long pid) {
