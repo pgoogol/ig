@@ -25,7 +25,7 @@ Stan z 22.12.2026. Na początku każdego etapu sprawdzam je ponownie, a Dependab
 | Obszar | Wersje |
 |---|---|
 | Java i build | Java 25 LTS, Maven 3.10.3, Spring Boot 4.2.1, springdoc 3.3.1, Lombok 1.18.48, MapStruct 1.7.0, Resilience4j 2.4.0 |
-| Dane i integracje | PostgreSQL 19, yt-dlp 2026.12.12, `google-genai` 2.12.0, `telegrambots` 10.4.0 |
+| Dane i integracje | PostgreSQL 19, yt-dlp 2026.12.12, `google-genai` 2.12.0 |
 | Testy | Testcontainers 2.0.5, WireMock 3.13.3, ArchUnit 1.5.1, JaCoCo 0.8.16, Spotless 3.12.0 |
 | Front | Node 26 LTS, pnpm 12, React 19.3, Vite 8.4, TypeScript 7.1, TanStack Query 5, Zod 4, Vitest 5, Playwright 1.66 |
 
@@ -62,7 +62,7 @@ deploy/ytdlp/             requirements.txt, probe.sh
 extension/                rozszerzenie Chrome (etap 8)
 ```
 
-Porty w domenie: `VideoDownloader`, `ContentAnalyzer`, `ResultSender`. Wyniki kroków to typy `sealed`, zgodnie z regułami archona.
+Porty w domenie: `VideoDownloader`, `ContentAnalyzer`, `NotificationSender`. Wyniki kroków to typy `sealed`, zgodnie z regułami archona.
 
 **Do przeniesienia z archona** (`D:\projects\archon`):
 - `pom.xml`: wtyczki, Surefire i Failsafe po tagu `integration`, JaCoCo 80% dla `*Service`, Spotless, enforcer
@@ -158,8 +158,8 @@ Porty w domenie: `VideoDownloader`, `ContentAnalyzer`, `ResultSender`. Wyniki kr
    | Wynik | Kiedy | Co się dzieje |
    |---|---|---|
    | `Analyzed` | odpowiedź pasuje do schematu | notatka w bazie, ANALYZED |
-   | `Transient` | przeciążenie, limit na minutę, timeout, zły JSON, odmowa z powodu treści | ponowienie po 1 min, 10 min, 1 h i 24 h, potem FAILED |
-   | `ServiceUnavailable` | dzienny limit, zły klucz albo model, brak sieci | analiza staje na 30 min, rolka nie traci próby |
+   | `Transient` | limit na minutę, timeout, zły JSON, odmowa z powodu treści | ponowienie po 1 min, 10 min i 1 h, potem FAILED |
+   | `ServiceUnavailable` | dzienny limit, przeciążenie, zły klucz albo model, brak sieci | analiza staje na 30 min, rolka nie traci próby |
 
 6. Typ materiału to zwykły tekst, który nadaje model, np. Przepis albo Podróże. Najpierw nazywa temat, a potem sprawdza, czy mają go już wcześniejsze rolki. `V3__typ_nadaje_model.sql` usuwa słownik, więc nowy temat nie wymaga migracji.
 7. `MarkdownFormatter`: jeden układ dla wszystkich notatek. Endpoint `GET /reels/api/v1/reels/{shortcode}/markdown`.
@@ -172,15 +172,15 @@ Porty w domenie: `VideoDownloader`, `ContentAnalyzer`, `ResultSender`. Wyniki kr
 
 **Gałąź:** `etap-4-telegram`
 
-1. `TelegramBotAdapter`: long polling, bez startera Springa. Odpowiada tylko na twój `chat_id`, resztę pomija.
-2. Odpowiedzi: „Przyjęte, w kolejce: N", „Ta rolka już się przetwarza", „Nie widzę linku do rolki", a dla gotowej rolki od razu wynik. Kilka linków w jednej wiadomości też działa.
-3. `TelegramResultSender`: wiadomość w HTML z ucieczką znaków, dzielona po sekcjach powyżej 4096 znaków, i plik `{shortcode}.md`.
-4. `NotificationWorker`: wysyła gotowe i nieudane rolki z pustym `notified_at` i ustawia go po wysyłce. Importu nie wysyła. Nieudaną wysyłkę ponawia bez nowej analizy.
-5. Alarmy w czacie, po jednym na zdarzenie: blokada Instagrama, zła konfiguracja, wyczerpany limit Gemini.
-6. Komenda `/status`: długość kolejki, przerwy, dzisiejsze pobrania.
-7. Przeciążenie Gemini (503) wstrzymuje całą analizę na 30 minut, tak jak dzienny limit, zamiast ponawiać każdą rolkę osobno. W próbie z etapu 3 pięć czekających rolek zużyło w cztery minuty 9 z 20 dziennych zapytań i nie dostało żadnej notatki. Koszt zmiany: w spokojnych godzinach pojedyncza odmowa opóźni notatkę o 30 minut zamiast o minutę.
+1. `TelegramBot`: long polling w tym samym harmonogramie co workery. Odpowiada tylko na twój `chat_id`, resztę pomija. Trzy metody Bot API woła wprost `TelegramClient`, bez biblioteki.
+2. `BotReplies`: „Przyjęte, w kolejce: N", „Ta rolka już się przetwarza", „Nie widzę linku do rolki", a dla gotowej rolki od razu notatka. Kilka linków w jednej wiadomości też działa.
+3. `TelegramNotificationSender`: notatka w HTML z ucieczką znaków, dzielona po sekcjach powyżej 4096 znaków, i plik `{shortcode}.md`.
+4. `NotificationWorker` w trzech krokach, jak pozostałe: weź wiadomość, wyślij, zapisz, że czat ją ma. `chat_id` w rolce to czat, który czeka na wynik. Znika po wysłaniu, a ten sam link wysłany drugi raz ustawia go z powrotem. Import nie ma czatu, więc milczy. Nieudaną wysyłkę worker ponawia bez nowej analizy.
+5. Alarm o każdej przerwie workera: blokada Instagrama, zła konfiguracja, brak sieci, limit albo przeciążenie Gemini. Przerwa odnawiana co pół godziny z tego samego powodu to jedna awaria i jeden alarm. Awarię kończy pierwszy udany krok.
+6. Komenda `/status`: długość kolejki, pobrania z ostatniej doby i powody przerw.
+7. Przeciążenie Gemini (503) wstrzymuje całą analizę na 30 minut, tak jak dzienny limit, zamiast ponawiać każdą rolkę osobno. W próbie z etapu 3 pięć czekających rolek zużyło w cztery minuty 9 z 20 dziennych zapytań i nie dostało żadnej notatki. Dodatkowe ponowienie po dobie znika, bo było tylko na przeciążenie.
 
-**Testy:** obcy czat, podział długiej wiadomości, znaki specjalne w notatce, brak podwójnej wysyłki po restarcie.
+**Testy:** obcy czat, podział długiej wiadomości, znaki specjalne w notatce, brak podwójnej wysyłki po restarcie, jeden alarm na awarię, token poza logiem.
 
 **Sprawdzasz:** link z telefonu wraca jako notatka i plik. Potem przepuszczasz 10–20 rolek z różnych tematów i poprawiamy prompt.
 
@@ -323,3 +323,14 @@ Wariant AWS, Kafka, wielu użytkowników oraz przekazywanie przepisów do `kitch
 - Zabicie aplikacji w trakcie analizy nie gubi rolki. Film zostaje wtedy na serwerach Google i znika po 48 godzinach.
 - Próba na obciążonym komputerze znalazła błąd z etapu 2: wyjście yt-dlp było zamykane, zanim je doczytaliśmy, i pobieranie stawało na 30 minut. Poprawione, z testem.
 - `.dockerignore` pomija pliki `.md`, więc prompt leży w `prompt.txt`.
+
+## Wyniki etapu 4 (28.12.2026)
+
+- Próba w Compose na prawdziwym Telegramie: dwa linki w jednej wiadomości wróciły jako notatki z plikami, post bez filmu jako wyjaśnienie, a `/status` podał kolejkę. Bot odpowiedział też na prawdziwą wiadomość, która czekała na niego w Telegramie. Linki dopisywał pośrednik na komputerze, a nie telefon.
+- Notatka gotowa w czasie udawanej awarii Telegrama doszła po jej końcu dokładnie raz, mimo zabicia aplikacji po drodze.
+- Wyczerpany limit Helium dał jeden alarm. Odnowiona przerwa milczała, a po zmianie modelu notatka przyszła sama.
+- Biblioteka `telegrambots` 10.4.0 odpadła po przeczytaniu jej kodu i próbie. Bez sieci przy starcie nie uruchamia bota, wyjątek przy obsłudze wiadomości po cichu kończy odbieranie, a wiadomość z treścią z Bot API 10.5 blokuje wszystkie następne. Trzy wywołania przez `RestClient` nie mają tych wad i nie dokładają zależności.
+- Nowe wiadomości z nagłówkami i listami (`sendRichMessage`) mieszczą 32 tysiące znaków, ale Telegram Web latem ich nie pokazywał. Zostaje HTML.
+- `notified_at` z pierwszego schematu nie był potrzebny. `chat_id` mówi, że ktoś czeka na wynik, i znika po wysłaniu.
+- Docker Desktop 29.8 zabija kontener po niecałych 4 sekundach, a nie po 10. Bot czeka na wiadomości do 5, więc w Compose stoi `stop_grace_period: 15s`. W etapie 7 to samo trzeba ustawić na serwerze.
+- Do sprawdzenia z telefonu: wygląd notatki w twojej aplikacji i link udostępniony prosto z Instagrama.

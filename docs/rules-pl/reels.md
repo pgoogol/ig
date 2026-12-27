@@ -21,7 +21,7 @@ paths:
 |---|---|---|
 | Instagram (yt-dlp) | `VideoDownloader` | `download/ytdlp` |
 | Gemini | `ContentAnalyzer` | `analysis/gemini` |
-| Telegram | `ResultSender` | `telegram` |
+| Telegram | `NotificationSender` | `telegram` |
 
 - Typy z SDK dostawcy nie wychodzą poza pakiet swojego adaptera.
 - Zewnętrzny proces może uruchomić tylko pakiet `download/ytdlp`.
@@ -38,6 +38,9 @@ paths:
 | `download/ytdlp` | wszystko, co wie o yt-dlp; zależy tylko od domeny |
 | `analysis` | worker analizy, zapis wyniku |
 | `analysis/gemini` | wszystko, co wie o Gemini; zależy tylko od domeny |
+| `notification` | worker powiadomień i to, czego czat jeszcze nie wie |
+| `telegram` | bot: jego odpowiedzi, notatki w HTML, wywołania Bot API |
+| `ingest` | jedyne wejście do kolejki, wspólne dla bota, REST i importów |
 | `reel` | rolka, jej kolejka i repozytoria |
 | `shared/exception` | `AppException`, kody błędów, `GlobalExceptionHandler`, `ErrorResponse` |
 | `shared/tracing` | identyfikator żądania do logów i odpowiedzi z błędem |
@@ -119,6 +122,27 @@ dostaje ćwiczenia, a podróż miejsca i koszty.
 - `.dockerignore` pomija wszystkie pliki `.md`, więc nic, co czyta aplikacja, nie może
   mieć tego rozszerzenia.
 
+## Rozmowa z Telegramem
+
+- Bot rozmawia z jednym czatem, `TELEGRAM_CHAT_ID`. Pozostałych pomija bez odpowiedzi.
+- Naraz może działać jedna kopia. Przy dwóch Telegram odmawia im na zmianę kodem `409`.
+  Zatrzymaj aplikację w Compose, zanim uruchomisz ją na hoście.
+- Bot API wołaj wprost przez `RestClient` i czytaj tylko te pola, których używamy.
+  Biblioteka `telegrambots` czyta całe wiadomości i zatrzymuje ją jeden nowy rodzaj treści.
+- Wiadomość odrzucona kodem `400` albo `403` jest załatwiona, bo następna próba skończyłaby
+  się tak samo. Po każdym innym błędzie klient milczy przez pół minuty.
+- Notatkę wysyłaj jako HTML z ucieczką znaków, w częściach do 4096 znaków, a resztę jako
+  zwykły tekst, bo w powodach błędów trafia się każdy znak. Nie używaj `sendRichMessage`:
+  Telegram Web pokazuje takie wiadomości jako nieobsługiwane.
+- Aplikacja zamyka się dopiero po trwającym czekaniu na wiadomości, czyli do 5 sekund. Docker
+  Desktop zabija kontener po 3, więc `stop_grace_period` w Compose musi zostać. Zabita w
+  trakcie wysyłka to ta sama notatka dwa razy.
+- W adresie każdego zapytania jest token. Nie loguj go, także jako części wyjątku.
+- `reel.chat_id` to czat, który czeka na wynik. Znika po wysłaniu, a ten sam link wysłany
+  drugi raz ustawia go z powrotem.
+- Jedna awaria to jeden alarm. Przerwa odnowiona z tego samego powodu milczy, a awarię
+  kończy pierwszy udany krok.
+
 ## Workery
 
 - Worker ma trzy kroki i żadnych własnych reguł: bierze rolkę, woła port, zapisuje
@@ -130,7 +154,7 @@ dostaje ćwiczenia, a podróż miejsca i koszty.
   wtedy, gdy pierwsze zawiodą na prawdziwych rolkach.
 - Żadne niepowodzenie nie może trzymać jednej rolki na początku kolejki bez końca. Rolka
   wraca bez straty próby tylko wtedy, gdy przyczyna leży poza nią: sieć, proxy, dysk,
-  ustawienia, dzienny limit.
+  ustawienia, dzienny limit, przeciążenie usługi.
 - Zanim zaczniesz pamiętać listę w aplikacji, zapytaj tabelę. Trzy ostatnie pobrania
   pokazują, czy Instagram nas blokuje, także po restarcie.
 - Wszystkie metody `@Scheduled` korzystają z `taskScheduler`. Jego pula musi być większa
@@ -141,7 +165,7 @@ dostaje ćwiczenia, a podróż miejsca i koszty.
 | Reguła | Narzędzie |
 |---|---|
 | brak Springa, Jacksona i SDK w domenie | `bannedDependencies` w `reels-domain`, `ArchitectureTest` |
-| SDK i procesy tylko w swoim adapterze | `ArchitectureTest` |
+| SDK, zapytania HTTP i procesy tylko w swoim adapterze | `ArchitectureTest` |
 | `download/ytdlp` i `analysis/gemini` zależą tylko od domeny | `ArchitectureTest` |
 | schemat odpowiedzi ma pola rekordów z domeny | `AnalysisPromptTest` |
 | zawartość `config`, `shared` i `shared/exception` | `ArchitectureTest` |
