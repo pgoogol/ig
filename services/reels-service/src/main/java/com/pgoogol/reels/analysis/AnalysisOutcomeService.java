@@ -24,12 +24,9 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class AnalysisOutcomeService {
 
-    /**
-     * Odmowy też zużywają dzienny limit, więc prób jest niewiele. Ostatnia czeka dobę,
-     * bo przeciążenie darmowego Gemini potrafi trwać godzinami.
-     */
-    private static final RetryPolicy RETRIES = RetryPolicy.of(Duration.ofMinutes(1),
-        Duration.ofMinutes(10), Duration.ofHours(1), Duration.ofDays(1));
+    /** Odmowy też zużywają dzienny limit, więc prób jest niewiele. */
+    private static final RetryPolicy RETRIES =
+        RetryPolicy.of(Duration.ofMinutes(1), Duration.ofMinutes(10), Duration.ofHours(1));
 
     private final ReelRepository reelRepository;
     private final ReelQueue reelQueue;

@@ -88,34 +88,34 @@ class AnalysisOutcomeServiceTest {
     }
 
     @ParameterizedTest(name = "po {0} nieudanych czeka {1}")
-    @DisplayName("ponowienia czekają minutę, 10 minut, godzinę i dobę, a film zostaje na dysku")
-    @CsvSource({"0, PT1M", "1, PT10M", "2, PT1H", "3, PT24H"})
+    @DisplayName("ponowienia czekają minutę, 10 minut i godzinę, a film zostaje na dysku")
+    @CsvSource({"0, PT1M", "1, PT10M", "2, PT1H"})
     void save_whenTransient_schedulesRetry(int failedBefore, Duration delay) {
 
         // given
         working(failedBefore);
 
         // when
-        save(new Transient("błąd 503"));
+        save(new Transient("błąd 500"));
 
         // then
         Reel stored = stored();
         assertAll(
             () -> assertThat(stored.getStatus()).isEqualTo(ReelStatus.DOWNLOADED),
             () -> assertThat(stored.getAttempts()).isEqualTo(failedBefore + 1),
-            () -> assertThat(stored.getLastError()).isEqualTo("błąd 503"),
+            () -> assertThat(stored.getLastError()).isEqualTo("błąd 500"),
             () -> assertIsIn(stored.getNextAttemptAt(), delay));
     }
 
     @Test
-    @DisplayName("piąta nieudana próba jest ostatnia")
+    @DisplayName("czwarta nieudana próba jest ostatnia")
     void save_whenAttemptsRunOut_failsReel() {
 
         // given
-        working(4);
+        working(3);
 
         // when
-        save(new Transient("błąd 503"));
+        save(new Transient("błąd 500"));
 
         // then
         assertThat(stored().getStatus()).isEqualTo(ReelStatus.FAILED);
