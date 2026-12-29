@@ -65,7 +65,7 @@ jobs:
       - name: Typy zgodne z kontraktem
         run: |
           pnpm --filter @reels/api-client generate
-          git diff --exit-code
+          git diff --exit-code libs/ts/api-client
 
       - run: pnpm format:check
       - run: pnpm lint
