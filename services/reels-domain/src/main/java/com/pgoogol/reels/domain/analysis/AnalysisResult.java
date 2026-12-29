@@ -2,6 +2,7 @@ package com.pgoogol.reels.domain.analysis;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Stream;
 
 /**
  * Notatka z rolki, taka sama dla każdego tematu. Sekcje dobiera do treści model, więc
@@ -23,5 +24,14 @@ public record AnalysisResult(String type, String title, String summary,
         sections = List.copyOf(sections);
         missingInfo = List.copyOf(missingInfo);
         tags = List.copyOf(tags);
+    }
+
+    /** Sekcje do pokazania: puste znikają, a na końcu stoi to, czego w rolce brakuje. */
+    public List<NoteSection> visibleSections() {
+
+        NoteSection missing = new NoteSection("Czego brakuje", false, missingInfo);
+        return Stream.concat(sections.stream(), Stream.of(missing))
+            .filter(section -> !section.items().isEmpty())
+            .toList();
     }
 }

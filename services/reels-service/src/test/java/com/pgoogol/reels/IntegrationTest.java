@@ -1,6 +1,7 @@
 package com.pgoogol.reels;
 
 import com.pgoogol.reels.domain.port.ContentAnalyzer;
+import com.pgoogol.reels.domain.port.NotificationSender;
 import com.pgoogol.reels.domain.port.VideoDownloader;
 import com.pgoogol.reels.download.ytdlp.YtDlpVersion;
 import java.lang.annotation.ElementType;
@@ -17,7 +18,8 @@ import org.springframework.test.context.jdbc.Sql;
 /**
  * Cała aplikacja na prawdziwej bazie. Wspólna adnotacja daje wszystkim testom ten
  * sam kontekst, więc aplikacja i kontener wstają raz. Tabele są puste przed
- * każdym testem, a yt-dlp i Gemini zastępują mocki, więc żaden test nie sięga sieci.
+ * każdym testem, a yt-dlp, Gemini i Telegram zastępują mocki, więc żaden test nie sięga
+ * sieci.
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
@@ -26,7 +28,8 @@ import org.springframework.test.context.jdbc.Sql;
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 @Sql(statements = "truncate table reel, worker_pause")
-@MockitoBean(types = {VideoDownloader.class, YtDlpVersion.class, ContentAnalyzer.class})
+@MockitoBean(types = {VideoDownloader.class, YtDlpVersion.class, ContentAnalyzer.class,
+    NotificationSender.class})
 public @interface IntegrationTest {
 
 }

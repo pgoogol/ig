@@ -119,6 +119,7 @@ class GeminiAnalyzerTest {
     @DisplayName("odmowa, która spotkałaby każdą rolkę, nie zużywa próby tej jednej")
     @CsvSource({
         "429, too_many_requests, Rate limit exceeded (limit: 20 requests per day on Free Tier)",
+        "503, service_unavailable, gemini-test is currently experiencing high demand",
         "401, authentication, Invalid key",
         "402, payment_required, No credits",
         "403, permission_denied, Permission denied on the service",
@@ -139,7 +140,7 @@ class GeminiAnalyzerTest {
     @DisplayName("pozostałe odmowy zużywają jedną próbę i jedno zapytanie")
     @CsvSource({
         "429, too_many_requests, Rate limit exceeded (limit: 5 requests per minute on Free Tier)",
-        "503, service_unavailable, gemini-test is currently experiencing high demand",
+        "500, internal, Internal error encountered",
         "400, invalid_request, The video cannot be processed",
         "400, prohibited_content, Blocked"
     })

@@ -7,8 +7,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 
 /**
- * Praca w tle. Wyłączają ją testy, bo wołają workery same, i CI, żeby nie łączyć
- * się z Instagramem.
+ * Praca w tle, razem z odbieraniem wiadomości przez bota. Wyłączają ją testy, bo wołają
+ * workery same, i CI, żeby nie łączyć się z Instagramem.
  */
 @Configuration
 @EnableScheduling
@@ -21,7 +21,7 @@ public class SchedulingConfig {
     public ThreadPoolTaskScheduler taskScheduler() {
 
         ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
-        scheduler.setPoolSize(4);
+        scheduler.setPoolSize(6);
         scheduler.setThreadNamePrefix("worker-");
         return scheduler;
     }

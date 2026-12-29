@@ -2,6 +2,7 @@ package com.pgoogol.reels.domain.ingest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -59,6 +60,24 @@ class ShortcodeParserTest {
 
         // then
         assertThat(shortcode).isEmpty();
+    }
+
+    @Test
+    @DisplayName("zbiera wszystkie rolki po kolei, a powtórzoną raz")
+    void parseAll_whenTextHasManyLinks_returnsDistinctInOrder() {
+
+        // given
+        String text = """
+            Na weekend: https://www.instagram.com/reel/BBBBBBBBBBB/?igsh=1 i
+            https://www.instagram.com/p/AAAAAAAAAAA/, a potem jeszcze raz
+            https://www.instagram.com/reel/BBBBBBBBBBB/""";
+
+        // when
+        List<Shortcode> shortcodes = parser.parseAll(text);
+
+        // then
+        assertThat(shortcodes)
+            .containsExactly(new Shortcode("BBBBBBBBBBB"), new Shortcode("AAAAAAAAAAA"));
     }
 
     @Test

@@ -15,6 +15,7 @@ import com.pgoogol.reels.domain.ingest.Shortcode;
 import com.pgoogol.reels.domain.model.ReelStatus;
 import com.pgoogol.reels.domain.model.WorkerStep;
 import com.pgoogol.reels.reel.Reel;
+import com.pgoogol.reels.reel.ReelQueue;
 import com.pgoogol.reels.reel.ReelRepository;
 import com.pgoogol.reels.reel.WorkerPause;
 import com.pgoogol.reels.reel.WorkerPauseRepository;
@@ -36,6 +37,9 @@ class DownloadOutcomeServiceTest {
 
     @Autowired
     private DownloadOutcomeService outcomeService;
+
+    @Autowired
+    private ReelQueue reelQueue;
 
     @Autowired
     private ReelRepository reelRepository;
@@ -68,6 +72,21 @@ class DownloadOutcomeServiceTest {
             () -> assertThat(stored.getDownloadedAt()).isNotNull(),
             () -> assertThat(stored.getAttempts()).isZero(),
             () -> assertThat(stored.getClaimedAt()).isNull());
+    }
+
+    @Test
+    @DisplayName("udane pobranie kończy awarię")
+    void save_whenDownloaded_endsOutage() {
+
+        // given
+        working(0);
+        reelQueue.pause(WorkerStep.DOWNLOAD, "blokada");
+
+        // when
+        save(new Downloaded("film.mp4", Optional.empty(), Optional.empty(), Duration.ZERO));
+
+        // then
+        assertThat(pause()).isEmpty();
     }
 
     @Test

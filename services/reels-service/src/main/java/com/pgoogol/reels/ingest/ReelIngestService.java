@@ -38,7 +38,11 @@ public class ReelIngestService {
         Reel reel = reelRepository.lockByShortcode(shortcode.value()).orElseThrow();
         return switch (reel.getStatus()) {
 
-            case ANALYZED -> new SubmitResult.AlreadyAnalyzed();
+            case ANALYZED -> {
+
+                reel.join(source, collection, chatId, now);
+                yield new SubmitResult.AlreadyAnalyzed();
+            }
             case FAILED -> {
 
                 reel.requeue(source, collection, chatId, now);

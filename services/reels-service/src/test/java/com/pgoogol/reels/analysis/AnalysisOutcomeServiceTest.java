@@ -15,6 +15,7 @@ import com.pgoogol.reels.domain.model.ReelStatus;
 import com.pgoogol.reels.domain.model.WorkerStep;
 import com.pgoogol.reels.reel.Reel;
 import com.pgoogol.reels.reel.ReelAnalysis;
+import com.pgoogol.reels.reel.ReelQueue;
 import com.pgoogol.reels.reel.ReelRepository;
 import com.pgoogol.reels.reel.WorkerPause;
 import com.pgoogol.reels.reel.WorkerPauseRepository;
@@ -35,6 +36,9 @@ class AnalysisOutcomeServiceTest {
 
     @Autowired
     private AnalysisOutcomeService outcomeService;
+
+    @Autowired
+    private ReelQueue reelQueue;
 
     @Autowired
     private ReelRepository reelRepository;
@@ -70,6 +74,24 @@ class AnalysisOutcomeServiceTest {
     }
 
     @Test
+    @DisplayName("udana analiza kończy awarię")
+    void save_whenAnalyzed_endsOutage() {
+
+        // given
+        working(0);
+        reelQueue.pause(WorkerStep.ANALYSIS, "limit");
+        reelQueue.pause(WorkerStep.DOWNLOAD, "blokada");
+
+        // when
+        save(AnalysisFixtures.note());
+
+        // then
+        assertThat(workerPauseRepository.findAll()).singleElement()
+            .extracting(WorkerPause::getWorker)
+            .isEqualTo(WorkerStep.DOWNLOAD);
+    }
+
+    @Test
     @DisplayName("notatka leży w bazie jako zwykły JSON, więc da się w niej szukać")
     void save_whenAnalyzed_storesPlainJson() {
 
@@ -88,34 +110,34 @@ class AnalysisOutcomeServiceTest {
     }
 
     @ParameterizedTest(name = "po {0} nieudanych czeka {1}")
-    @DisplayName("ponowienia czekają minutę, 10 minut, godzinę i dobę, a film zostaje na dysku")
-    @CsvSource({"0, PT1M", "1, PT10M", "2, PT1H", "3, PT24H"})
+    @DisplayName("ponowienia czekają minutę, 10 minut i godzinę, a film zostaje na dysku")
+    @CsvSource({"0, PT1M", "1, PT10M", "2, PT1H"})
     void save_whenTransient_schedulesRetry(int failedBefore, Duration delay) {
 
         // given
         working(failedBefore);
 
         // when
-        save(new Transient("błąd 503"));
+        save(new Transient("błąd 500"));
 
         // then
         Reel stored = stored();
         assertAll(
             () -> assertThat(stored.getStatus()).isEqualTo(ReelStatus.DOWNLOADED),
             () -> assertThat(stored.getAttempts()).isEqualTo(failedBefore + 1),
-            () -> assertThat(stored.getLastError()).isEqualTo("błąd 503"),
+            () -> assertThat(stored.getLastError()).isEqualTo("błąd 500"),
             () -> assertIsIn(stored.getNextAttemptAt(), delay));
     }
 
     @Test
-    @DisplayName("piąta nieudana próba jest ostatnia")
+    @DisplayName("czwarta nieudana próba jest ostatnia")
     void save_whenAttemptsRunOut_failsReel() {
 
         // given
-        working(4);
+        working(3);
 
         // when
-        save(new Transient("błąd 503"));
+        save(new Transient("błąd 500"));
 
         // then
         assertThat(stored().getStatus()).isEqualTo(ReelStatus.FAILED);

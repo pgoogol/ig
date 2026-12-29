@@ -26,6 +26,9 @@ public class GeminiErrorClassifier {
     /** Klucz, płatności, uprawnienia i nazwa modelu. */
     private static final Set<Integer> REFUSED_STATUSES = Set.of(401, 402, 403, 404);
 
+    /** Trwa godzinami i dotyka każdej rolki, a odmowy zużywają dzienny limit. */
+    private static final int OVERLOADED = 503;
+
     /** Zły klucz wraca jako zwykłe 400, a poznać go można tylko po treści. */
     private static final String INVALID_KEY = "API_KEY_INVALID";
 
@@ -45,6 +48,11 @@ public class GeminiErrorClassifier {
         if (message.contains(DAILY_LIMIT)) {
 
             return new ServiceUnavailable("Wyczerpany dzienny limit Gemini");
+        }
+        boolean overloaded = refusal.code() == OVERLOADED;
+        if (overloaded) {
+
+            return new ServiceUnavailable("Gemini jest przeciążone");
         }
         boolean invalidKey = message.contains(INVALID_KEY);
         boolean badSettings = invalidKey || REFUSED_STATUSES.contains(refusal.code());

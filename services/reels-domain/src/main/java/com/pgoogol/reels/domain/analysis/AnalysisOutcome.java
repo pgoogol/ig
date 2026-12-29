@@ -11,14 +11,11 @@ public sealed interface AnalysisOutcome {
         implements AnalysisOutcome {
     }
 
-    /**
-     * Później może się udać: przeciążenie, limit zapytań na minutę albo odpowiedź
-     * niezgodna ze schematem.
-     */
+    /** Później może się udać: limit zapytań na minutę albo odpowiedź niezgodna ze schematem. */
     record Transient(String reason) implements AnalysisOutcome {
     }
 
-    /** Zawiniło otoczenie, a nie rolka: dzienny limit, klucz, nazwa modelu albo sieć. */
+    /** Zawiniło otoczenie, a nie rolka: dzienny limit, przeciążenie, klucz, model albo sieć. */
     record ServiceUnavailable(String reason) implements AnalysisOutcome {
     }
 }

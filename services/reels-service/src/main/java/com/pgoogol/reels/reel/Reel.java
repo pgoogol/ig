@@ -82,11 +82,9 @@ public class Reel {
     @Embedded
     private ReelAnalysis analysis;
 
+    /** Czat, który czeka na wynik. Znika, gdy wynik do niego dotrze. */
     @Column(name = "chat_id")
     private Long chatId;
-
-    @Column(name = "notified_at")
-    private Instant notifiedAt;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -176,14 +174,13 @@ public class Reel {
         }
         attempts = 0;
         nextAttemptAt = null;
-        notifiedAt = null;
         moveTo(ReelStatus.NEW, null, now);
     }
 
     /**
-     * Dołącza kolejnego nadawcę do rolki, która już jest w toku. Zaległa rolka z
-     * importu przejmuje jego pierwszeństwo, a czat dostaje wynik, jeśli rolka
-     * nie miała dotąd odbiorcy.
+     * Dołącza kolejnego nadawcę do rolki, która jest w toku albo ma już notatkę. Zaległa
+     * rolka z importu przejmuje jego pierwszeństwo, a czat dostaje wynik, jeśli rolka nie
+     * miała dotąd odbiorcy.
      *
      * @return czy rolka awansowała z zaległych
      */

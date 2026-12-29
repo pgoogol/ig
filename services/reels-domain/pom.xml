@@ -57,7 +57,6 @@
                     <exclude>tools.jackson*</exclude>
                     <exclude>com.fasterxml.jackson*</exclude>
                     <exclude>com.google.genai</exclude>
-                    <exclude>org.telegram</exclude>
                   </excludes>
                 </bannedDependencies>
               </rules>

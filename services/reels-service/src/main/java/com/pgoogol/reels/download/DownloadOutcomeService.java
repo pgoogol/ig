@@ -43,7 +43,11 @@ public class DownloadOutcomeService {
         Instant now = clock.instant();
         switch (result) {
 
-            case Downloaded video -> reel.completeDownload(video, now);
+            case Downloaded video -> {
+
+                reel.completeDownload(video, now);
+                reelQueue.endOutage(WorkerStep.DOWNLOAD);
+            }
             case Unavailable(String reason) -> reel.fail(reason, now);
             case Transient(String reason) -> retryLater(reel, reason);
             case Misconfigured(String reason) -> {

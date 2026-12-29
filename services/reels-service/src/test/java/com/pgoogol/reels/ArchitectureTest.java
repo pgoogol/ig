@@ -82,11 +82,11 @@ class ArchitectureTest {
     }
 
     @Test
-    @DisplayName("bibliotekę Telegrama zna tylko pakiet telegram")
-    void telegramSdk_isUsedOnlyInTelegram() {
+    @DisplayName("zapytania HTTP wysyła tylko pakiet telegram")
+    void httpClient_isUsedOnlyInTelegram() {
 
         // when / then
-        onlyPackageMayUse("telegram", "org.telegram..").check(classesUnderTest);
+        onlyPackageMayUse("telegram", "org.springframework.web.client..").check(classesUnderTest);
     }
 
     @Test

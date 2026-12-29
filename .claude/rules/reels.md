@@ -20,7 +20,7 @@ paths:
 |---|---|---|
 | Instagram (yt-dlp) | `VideoDownloader` | `download/ytdlp` |
 | Gemini | `ContentAnalyzer` | `analysis/gemini` |
-| Telegram | `ResultSender` | `telegram` |
+| Telegram | `NotificationSender` | `telegram` |
 
 - Provider SDK types never leave their adapter package.
 - Only the `download/ytdlp` package may start an external process.
@@ -37,6 +37,9 @@ paths:
 | `download/ytdlp` | everything that knows about yt-dlp; depends only on the domain |
 | `analysis` | analysis worker, saving the outcome |
 | `analysis/gemini` | everything that knows about Gemini; depends only on the domain |
+| `notification` | notification worker and what the chat has not heard yet |
+| `telegram` | the bot: its replies, notes in HTML, calls to the Bot API |
+| `ingest` | the only way into the queue, shared by the bot, REST and imports |
 | `reel` | the reel, its queue and repositories |
 | `shared/exception` | `AppException`, error codes, `GlobalExceptionHandler`, `ErrorResponse` |
 | `shared/tracing` | request identifier for logs and error responses |
@@ -114,6 +117,28 @@ sections, so a workout gets exercises and a trip gets places and costs.
 - `.dockerignore` leaves out every `.md` file, so nothing the application reads may have
   that extension.
 
+## Talking to Telegram
+
+- The bot talks to one chat, `TELEGRAM_CHAT_ID`. Everyone else is dropped without a reply.
+- Run one copy at a time. With two, Telegram refuses them in turn with `409`. Stop the
+  application in Compose before you start it on the host.
+- Call the Bot API directly through `RestClient` and read only the fields we use. The
+  `telegrambots` library parses whole messages, and one new kind of content stops it.
+- A message refused with `400` or `403` is finished, because the next attempt would end the
+  same way. After any other error the client stays silent for half a minute.
+- Send a note as escaped HTML in parts of up to 4096 characters, and everything else as plain
+  text, because error reasons contain any characters. Not `sendRichMessage`: Telegram Web
+  shows such messages as unsupported.
+- The application closes only after the current wait for messages, up to 5 seconds. Docker
+  Desktop kills a container after 3, so keep `stop_grace_period` in Compose. A killed send
+  means the same note twice.
+- The address of every request contains the token. Never log it, also as a part of an
+  exception.
+- `reel.chat_id` is the chat that waits for the result. It disappears after sending, and the
+  same link sent again brings it back.
+- One outage, one alarm. A pause renewed for the same reason stays silent, and the first
+  successful step ends the outage.
+
 ## Workers
 
 - A worker has three steps and no rules of its own: claim a reel, call the port, save
@@ -125,7 +150,7 @@ sections, so a workout gets exercises and a trip gets places and costs.
   one has failed on real reels.
 - No failure may keep one reel at the head of the queue forever. A reel returns without
   using an attempt only when the cause lies outside it: network, proxy, disk, settings,
-  a daily limit.
+  a daily limit, an overloaded service.
 - Ask the table before you keep a list in memory. The three latest downloads show
   whether Instagram blocks us, also after a restart.
 - All `@Scheduled` methods share `taskScheduler`. Keep its pool larger than the number
@@ -136,7 +161,7 @@ sections, so a workout gets exercises and a trip gets places and costs.
 | Rule | Tool |
 |---|---|
 | no Spring, Jackson or SDK in the domain | `bannedDependencies` in `reels-domain`, `ArchitectureTest` |
-| SDKs and processes only in their adapter | `ArchitectureTest` |
+| SDKs, HTTP calls and processes only in their adapter | `ArchitectureTest` |
 | `download/ytdlp` and `analysis/gemini` depend only on the domain | `ArchitectureTest` |
 | the response schema has the fields of the domain records | `AnalysisPromptTest` |
 | content of `config`, `shared` and `shared/exception` | `ArchitectureTest` |
