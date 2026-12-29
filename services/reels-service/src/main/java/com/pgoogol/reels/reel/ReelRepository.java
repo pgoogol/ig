@@ -4,6 +4,7 @@ import com.pgoogol.reels.domain.model.ReelSource;
 import com.pgoogol.reels.domain.model.ReelStatus;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -112,13 +113,22 @@ public interface ReelRepository extends JpaRepository<Reel, UUID> {
     List<String> findContentTypes();
 
     @Query("""
+        select distinct r.collection from Reel r
+        where r.collection is not null
+        order by r.collection
+        """)
+    List<String> findCollections();
+
+    /** Kolumnę {@code search_text} i funkcję {@code contains_words} opisuje migracja V5. */
+    @Query("""
         select r from Reel r
-        where (:type is null or r.analysis.contentType = :type)
+        where function(contains_words as Boolean, column(r.search_text as String), :words)
+          and (:type is null or r.analysis.contentType = :type)
           and (:collection is null or r.collection = :collection)
-          and (:status is null or r.status = :status)
+          and r.status in :statuses
           and (:source is null or r.source = :source)
         """)
-    Page<Reel> search(@Nullable String type, @Nullable String collection,
-                      @Nullable ReelStatus status, @Nullable ReelSource source,
+    Page<Reel> search(String words, @Nullable String type, @Nullable String collection,
+                      Collection<ReelStatus> statuses, @Nullable ReelSource source,
                       Pageable pageable);
 }

@@ -9,8 +9,17 @@ public class ExceptionMessageConstants {
 
     public static final String REEL_NOT_ANALYZED = "Rolka %s nie ma notatki, jej stan to %s";
 
+    public static final String VIDEO_NOT_FOUND = "Nie ma filmu z rolki %s";
+
     public static final String UNAUTHORIZED =
-        "Wymagany nagłówek Authorization: Bearer <token>";
+        "Zaloguj się albo podaj nagłówek Authorization: Bearer <token>";
+
+    public static final String WRONG_PASSWORD = "Złe hasło";
+
+    public static final String LOGIN_BLOCKED = "Za dużo błędnych haseł. Spróbuj za %d minut";
+
+    public static final String FORBIDDEN =
+        "Odśwież stronę i spróbuj jeszcze raz, a w konsoli podaj nagłówek Authorization";
 
     public static final String UNREADABLE_BODY = "Treść żądania nie jest poprawnym JSON-em";
 

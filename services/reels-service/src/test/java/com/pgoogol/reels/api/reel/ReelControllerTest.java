@@ -5,8 +5,10 @@ import static com.pgoogol.reels.api.ApiRequests.withJson;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -15,15 +17,20 @@ import com.pgoogol.reels.config.SecurityConfig;
 import com.pgoogol.reels.ingest.LinkSubmissionService;
 import com.pgoogol.reels.reel.ReelQueryService;
 import com.pgoogol.reels.security.ApiSecurityProperties;
+import com.pgoogol.reels.security.WebLoginProperties;
+import java.nio.charset.StandardCharsets;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -32,7 +39,7 @@ import org.springframework.test.web.servlet.MockMvc;
 @WebMvcTest(controllers = ReelController.class,
     excludeAutoConfiguration = UserDetailsServiceAutoConfiguration.class)
 @Import({SecurityConfig.class, ReelApiMapperImpl.class})
-@EnableConfigurationProperties(ApiSecurityProperties.class)
+@EnableConfigurationProperties({ApiSecurityProperties.class, WebLoginProperties.class})
 class ReelControllerTest {
 
     private static final String REELS = "/reels/api/v1/reels";
@@ -66,8 +73,21 @@ class ReelControllerTest {
     }
 
     @Test
+    @DisplayName("bez tokenu nic nie da się przeczytać")
+    void list_whenTokenIsMissing_returnsUnauthorized() throws Exception {
+
+        // when / then
+        mockMvc.perform(get(REELS))
+            .andExpect(status().isUnauthorized())
+            .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, "Bearer"))
+            .andExpect(jsonPath("$.errorCode").value("UNAUTHORIZED"))
+            .andExpect(jsonPath("$.traceId", notNullValue()));
+        verifyNoInteractions(reelQueryService);
+    }
+
+    @Test
     @DisplayName("bez tokenu nic nie trafia do kolejki")
-    void submit_whenTokenIsMissing_returnsUnauthorized() throws Exception {
+    void submit_whenTokenIsMissing_returnsForbidden() throws Exception {
 
         // given
         String body = """
@@ -75,10 +95,9 @@ class ReelControllerTest {
 
         // when / then
         mockMvc.perform(withJson(post(REELS), body))
-            .andExpect(status().isUnauthorized())
-            .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, "Bearer"))
-            .andExpect(jsonPath("$.errorCode").value("UNAUTHORIZED"))
-            .andExpect(jsonPath("$.traceId", notNullValue()));
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.errorCode").value("FORBIDDEN"))
+            .andExpect(jsonPath("$.message", containsString("nagłówek Authorization")));
         verifyNoInteractions(linkSubmissionService);
     }
 
@@ -100,7 +119,7 @@ class ReelControllerTest {
 
     @ParameterizedTest
     @DisplayName("parametr poza zakresem daje 400 z nazwą parametru")
-    @ValueSource(strings = {"size=101", "size=0", "page=-1", "status=NIEZNANY"})
+    @MethodSource("invalidParameters")
     void list_whenParameterIsInvalid_returnsBadRequest(String query) throws Exception {
 
         // given
@@ -112,6 +131,46 @@ class ReelControllerTest {
             .andExpect(jsonPath("$.errorCode").value("VALIDATION_FAILED"))
             .andExpect(jsonPath("$.message", containsString(parameter[0])));
         verifyNoInteractions(reelQueryService);
+    }
+
+    private static Stream<String> invalidParameters() {
+
+        String tooLong = "a".repeat(201);
+        return Stream.of("size=101", "size=0", "page=-1", "status=NIEZNANY", "status=NEW,X",
+            "q=" + tooLong);
+    }
+
+    @Test
+    @DisplayName("odtwarzacz dostaje kawałek filmu, o który prosi, więc może przewijać")
+    void getVideo_whenRangeIsGiven_returnsPart() throws Exception {
+
+        // given
+        byte[] film = "0123456789".getBytes(StandardCharsets.US_ASCII);
+        when(reelQueryService.getVideo("some-reel")).thenReturn(new ByteArrayResource(film));
+
+        // when / then
+        mockMvc.perform(authorized(get(REELS + "/some-reel/video").header(HttpHeaders.RANGE,
+                "bytes=2-5")))
+            .andExpect(status().isPartialContent())
+            .andExpect(content().contentType("video/mp4"))
+            .andExpect(header().string(HttpHeaders.CONTENT_RANGE, "bytes 2-5/10"))
+            .andExpect(content().string("2345"));
+    }
+
+    @Test
+    @DisplayName("cały film mówi, że da się go przewijać, i zostaje w pamięci przeglądarki")
+    void getVideo_whenRangeIsMissing_returnsWholeVideo() throws Exception {
+
+        // given
+        byte[] film = "0123456789".getBytes(StandardCharsets.US_ASCII);
+        when(reelQueryService.getVideo("some-reel")).thenReturn(new ByteArrayResource(film));
+
+        // when / then
+        mockMvc.perform(authorized(get(REELS + "/some-reel/video")))
+            .andExpect(status().isOk())
+            .andExpect(header().string(HttpHeaders.ACCEPT_RANGES, "bytes"))
+            .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "max-age=86400, private"))
+            .andExpect(content().bytes(film));
     }
 
     @Test

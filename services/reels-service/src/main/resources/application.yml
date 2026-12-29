@@ -24,6 +24,19 @@ spring:
 server:
   port: 8083
   shutdown: graceful
+  # adres i https przeglądarki podaje Caddy; bez tego każde logowanie miałoby jego adres
+  forward-headers-strategy: native
+  servlet:
+    session:
+      # miesiąc bez wizyty; przy zamykaniu Tomcat zapisuje sesje, więc przetrwają restart
+      timeout: 30d
+      persistent: true
+      store-dir: /data/sessions
+      cookie:
+        name: REELS_SESSION
+        # o końcu sesji decyduje serwer, a ciasteczko ma tylko przeżyć zamknięcie przeglądarki
+        max-age: 365d
+        same-site: strict
 
 management:
   endpoints:
@@ -48,8 +61,11 @@ reels:
   # biblioteka filmów: zapisuje do niej pobieranie, a czyta analiza
   video-directory: /data/reels
   security:
-    # pusty token zamyka API: żadne żądanie nie przejdzie
+    # pusty token zamyka tę drogę: żadne żądanie z tokenem nie przejdzie
     api-token: ${REELS_API_TOKEN:}
+  web-login:
+    # skrót BCrypt hasła do przeglądarki; bez niego nikt się nie zaloguje
+    password-hash: ${REELS_WEB_PASSWORD_HASH:}
   queue:
     # musi być dłuższe niż najdłuższy krok workera, inaczej kolejka odda rolkę,
     # nad którą ktoś jeszcze pracuje

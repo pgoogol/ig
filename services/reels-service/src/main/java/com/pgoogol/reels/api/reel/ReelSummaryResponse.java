@@ -11,7 +11,11 @@ public record ReelSummaryResponse(
     ReelSource source,
     @Nullable String collection,
     ReelStatus status,
+    @Nullable String lastError,
+    @Nullable Instant nextAttemptAt,
     @Nullable String contentType,
+    @Nullable String title,
+    @Nullable String summary,
     @Nullable String author,
     Instant createdAt) {
 }
