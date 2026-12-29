@@ -2,6 +2,7 @@
 paths:
   - "services/**"
   - "deploy/**"
+  - "e2e/**"
 ---
 
 # Reguły tylko dla reels
@@ -44,7 +45,7 @@ paths:
 | `reel` | rolka, jej kolejka i repozytoria |
 | `shared/exception` | `AppException`, kody błędów, `GlobalExceptionHandler`, `ErrorResponse` |
 | `shared/tracing` | identyfikator żądania do logów i odpowiedzi z błędem |
-| `security` | filtry uwierzytelniania i ich właściwości |
+| `security` | czym żądanie udowadnia, kto je wysłał: token, hasło i ich ustawienia |
 | `config` | klasy `@Configuration` i nic więcej |
 
 Obok `shared` nie ma pakietu `common`: przy dwóch nazwach na to samo miejsce każdej
@@ -82,6 +83,31 @@ dostaje ćwiczenia, a podróż miejsca i koszty.
 | token, walidacja, format błędu | `@WebMvcTest`, bez Dockera |
 | czysta logika | zwykły test jednostkowy, bez Springa |
 | SQL, blokady, ograniczenia, transakcje, cała ścieżka przez REST | `@IntegrationTest` |
+| ekran i jego zapytania | Vitest z MSW, obok komponentu |
+| czy przeglądarka, Caddy, serwis i baza do siebie pasują | Playwright w `e2e/` |
+
+Playwright stawia własny projekt Compose, a potem usuwa go razem z wolumenami. Nigdy nie
+kieruj go na zwykły projekt, bo tam leżą prawdziwe notatki.
+
+## Dwie drogi do środka
+
+- Drogę wybiera nagłówek `Authorization`. Żądanie z nim sprawdza token i nigdy nie sięga do
+  sesji. Żądanie bez niego potrzebuje ciasteczka sesji, a gdy coś zmienia, także tokenu CSRF.
+  Nowy endpoint działa od razu na obu drogach.
+- Sesję zakłada tylko logowanie. Odrzucone żądanie nie może jej po sobie zostawić, dlatego
+  pamięć żądań jest wyłączona.
+- Hasło jest jedno, a aplikacja zna tylko jego skrót BCrypt. Skrót zawiera `$`, więc Compose
+  czyta `.env` z `format: raw`. Wartości wpisuj tam bez cudzysłowów i bez komentarza w tym
+  samym wierszu.
+- Tomcat zapisuje sesje w `/data/sessions` przy zamykaniu, więc restart nikogo nie wylogowuje.
+- W domowej sieci widać tylko Caddy. Actuator zostaje za nim.
+
+## Szukanie
+
+- Baza liczy `reel.search_text` z notatki, opisu i autora. Nowe pole notatki da się znaleźć
+  dopiero po migracji.
+- Treść i zapytanie przechodzą przez `plain_text`. Podmiana tej funkcji nie przelicza
+  istniejących wierszy, więc ta sama migracja musi dodać kolumnę od nowa.
 
 ## Uruchamianie yt-dlp
 

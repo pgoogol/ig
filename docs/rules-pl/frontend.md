@@ -16,6 +16,16 @@ nie dziel jej na osobne aplikacje, nigdy nie stawiaj drugiego frontu obok.
 | [frontend-data.md](frontend-data.md) | HTTP, stan serwerowy, generowane typy DTO |
 | [frontend-testing.md](frontend-testing.md) | Vitest, Testing Library, MSW |
 
+## Wersje
+
+- Wersje stoją w jednym miejscu, w `catalog` w `pnpm-workspace.yaml`. Pakiet pisze
+  `catalog:`.
+- pnpm odrzuca wydania młodsze niż doba, bo przejęta paczka zwykle wychodzi na jaw w ciągu
+  godzin. Weź wtedy poprzednie wydanie. Nigdy nie zostawiaj `minimumReleaseAgeExclude`,
+  które `pnpm add` dopisuje samo.
+- Kod sprawdza TypeScript 7. ESLint i `openapi-typescript` potrzebują jeszcze wersji 6,
+  która stoi w katalogu `js-api`.
+
 ## Co wymusza którą regułę
 
 | Reguła | Narzędzie |

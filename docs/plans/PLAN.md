@@ -56,6 +56,7 @@ services/reels-service/   com.pgoogol.reels          Spring Boot
   api/<zasób>  shared/<temat>
 apps/web/                 React, src/features/reels (etap 5)
 libs/ts/api-client/       typy z kontraktu (etap 5)
+e2e/                      testy w przeglądarce (etap 5)
 deploy/compose/           środowisko lokalne
 deploy/oracle/            serwer (etap 7)
 deploy/ytdlp/             requirements.txt, probe.sh
@@ -189,22 +190,24 @@ Porty w domenie: `VideoDownloader`, `ContentAnalyzer`, `NotificationSender`. Wyn
 **Gałąź:** `etap-5-web`
 
 1. Backend:
-   - migracja `wyszukiwanie`: kolumna `search_text` bez wielkich liter i polskich znaków, więc „zurek" znajdzie „żurek". Zawiera tytuł, podsumowanie, treść sekcji, tagi, opis i autora
-   - wynik analizy w `GET …/{shortcode}` i tytuł notatki na liście
-   - parametr `q` na liście, `GET …/{shortcode}/video` z przewijaniem (Range), `POST …/{shortcode}/retry`, `GET /reels/api/v1/queue`, `GET /reels/api/v1/content-types` z typami, które mają już swoje rolki
-   - logowanie jednym hasłem: skrót BCrypt w zmiennej środowiskowej, sesja, CSRF, blokada po serii błędnych prób. Token Bearer zostaje dla rozszerzenia
-2. Front, `apps/web/src/features/reels`: typy z kontraktu, TanStack Query, `react-hook-form` z `zod`.
+   - migracja `wyszukiwanie`: kolumna `search_text`, którą liczy sama baza, bez wielkich liter i polskich znaków, więc „zurek" znajdzie „Żurek". Zawiera tytuł, podsumowanie, treść sekcji, tagi, typ, opis i autora. Każde wpisane słowo musi gdzieś wystąpić, choćby jako część dłuższego
+   - notatka w `GET …/{shortcode}`, a na liście jej tytuł i podsumowanie, powód błędu i termin następnej próby
+   - parametr `q` i kilka stanów naraz na liście, `GET …/{shortcode}/video` z przewijaniem (Range), `GET /reels/api/v1/queue` i `GET /reels/api/v1/filters` z typami i kolekcjami, które mają już swoje rolki
+   - logowanie jednym hasłem: skrót BCrypt w zmiennej środowiskowej, sesja, która kończy się po miesiącu bez wizyty, CSRF, blokada adresu na 15 minut po pięciu błędnych hasłach. Token Bearer zostaje dla konsoli i rozszerzenia
+2. Front, `apps/web/src/features/reels`: typy z kontraktu, TanStack Query, `react-hook-form` z `zod`. Na telefonie nawigacja leży na dole, a jasny albo ciemny motyw wybiera system.
 
    | Ekran | Zawartość |
    |---|---|
-   | Lista | wyszukiwarka, filtry po typie, kolekcji, źródle i statusie, stronicowanie, stan w adresie |
+   | Lista | gotowe notatki, wyszukiwarka, filtry po typie, kolekcji, stanie i źródle, stronicowanie, stan w adresie |
    | Rolka | notatka z sekcjami, braki, odtwarzacz wideo, link do IG, pobranie `.md` |
    | Kolejka | co czeka i dlaczego, błędy z przyciskiem „Ponów", przerwy workerów |
    | Dodaj | pole na jeden albo wiele linków |
 
-3. Obraz frontu z Caddy: pliki statyczne i proxy do `/reels/api/v1`. Lokalnie działa po HTTP, na Oracle ten sam obraz dostanie HTTPS.
+   „Ponów" wysyła ten sam link jeszcze raz, bo tak samo działa bot. Osobnego `POST …/retry` nie ma.
+3. Obraz frontu z Caddy: pliki statyczne i proxy do `/reels/api/v1`. W domu działa po HTTP na porcie 8093, także na telefonie. Na Oracle ten sam obraz dostanie domenę w `REELS_SITE_ADDRESS` i sam włączy HTTPS.
+4. `e2e/`: Playwright na osobnym zestawie z Compose, z własną bazą i bez sekretów. Testy same go stawiają i usuwają.
 
-**Testy:** Vitest i MSW, logowanie i CSRF, Range, wyszukiwanie z polskimi znakami, Playwright przez logowanie, listę i rolkę.
+**Testy:** Vitest i MSW, logowanie i CSRF, Range, wyszukiwanie z polskimi znakami, Playwright na szerokości komputera i telefonu: logowanie, wyszukanie, notatka, film, ponowienie, dodanie.
 
 **Sprawdzasz:** znajdujesz notatkę po słowie z jej treści, np. składniku albo nazwie miasta, na komputerze i na telefonie w tej samej sieci. Bez logowania nic nie widać.
 
@@ -262,6 +265,7 @@ Porty w domenie: `VideoDownloader`, `ContentAnalyzer`, `NotificationSender`. Wyn
 | 2 | 3–5 linków do publicznych rolek |
 | 3 | Klucz Gemini z AI Studio |
 | 4 | Token od BotFather i twój `chat_id` |
+| 5 | Hasło do widoku: jego skrót w `.env`, w `REELS_WEB_PASSWORD_HASH` |
 | 6 | Eksport z Instagrama w JSON. Zamów go wcześniej, bo czeka się do kilku dni |
 | 7 | Wynik `probe.sh` z Oracle, konto i instancja, ewentualnie Tailscale w domu |
 
@@ -334,3 +338,13 @@ Wariant AWS, Kafka, wielu użytkowników oraz przekazywanie przepisów do `kitch
 - `notified_at` z pierwszego schematu nie był potrzebny. `chat_id` mówi, że ktoś czeka na wynik, i znika po wysłaniu.
 - Docker Desktop 29.8 zabija kontener po niecałych 4 sekundach, a nie po 10. Bot czeka na wiadomości do 5, więc w Compose stoi `stop_grace_period: 15s`. W etapie 7 to samo trzeba ustawić na serwerze.
 - Do sprawdzenia z telefonu: wygląd notatki w twojej aplikacji i link udostępniony prosto z Instagrama.
+
+## Wyniki etapu 5 (29.12.2026)
+
+- Próba na całym zestawie w Compose, na szerokości komputera i telefonu: „kielbasa zakwas" znajduje żurek, notatka się otwiera, film daje się przewijać, a `.md` pobrać. Bez logowania widok i REST nie pokazują nic.
+- Silnik Safari sprawdziłem osobno i wyszedł błąd, którego Chrome nie miał: po „wstecz" lista wracała na samą górę. Teraz aplikacja sama pamięta miejsce przy wpisie w historii.
+- Sesja przetrwała restart serwisu. Po pięciu błędnych hasłach nie przechodzi nawet dobre, a podrobiony nagłówek z adresem tego nie omija. Pod Docker Desktop wszystkie urządzenia mają dla serwisu jeden adres, więc w domu blokada obejmuje je razem.
+- TypeScript 7 nie ma już biblioteki dla innych narzędzi. Kod sprawdza wersja 7, a ESLint i generator typów dostają 6.0.3.
+- pnpm 12 odrzuca paczki młodsze niż doba, dlatego `@hookform/resolvers` stoi na 7.0.37, a nie na wydanej tego dnia 7.1.0.
+- Na porcie 8090 słucha na tym komputerze inny program, więc widok stoi na 8093.
+- Do sprawdzenia na telefonie: cały widok na prawdziwym urządzeniu, a na iPhonie także film. Silnik Safari na Windowsie odtwarza filmy bez ciasteczka sesji, więc tego jednego tu nie potwierdziłem.

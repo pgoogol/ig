@@ -38,9 +38,9 @@ Trzymaj test obok pliku, który testuje, nigdy w osobnym drzewie `__tests__`.
 ## Wygląd
 
 - Domena nigdy nie definiuje własnych kolorów, odstępów, promieni ani cieni. Bierz
-  je z tokenów w `shared/`. Wartość zapisana wprost w domenie (`#3b82f6`,
+  je z tokenów w `src/styles.css`. Wartość zapisana wprost w domenie (`#3b82f6`,
   `padding: 13px`) to błąd.
-- Nowy token dodawaj do `shared/`, nigdy do domeny.
+- Nowy token też dodawaj tam, w obu odcieniach: jasnym i ciemnym.
 - Bierz ikony i prymitywy UI z ui-kitu. Nigdy nie duplikuj przycisku w domenie.
 
 ## Formularze
@@ -50,8 +50,8 @@ Trzymaj test obok pliku, który testuje, nigdy w osobnym drzewie `__tests__`.
   warunkami rozsianymi po `onChange`.
 - Wyprowadzaj typ wartości formularza ze schematu (`z.infer`) — nigdy nie pisz go
   drugi raz.
-- Bierz komunikaty błędów z i18n w `shared/`, nigdy nie wpisuj ich wprost
-  w komponencie.
+- Bierz komunikaty błędów z `shared/validationMessages.ts`, nigdy nie wpisuj ich
+  wprost w komponencie.
 - Nigdy nie blokuj przycisku submit samym `isValid` — obsłuż też `isSubmitting`.
 
 ## Wydajność

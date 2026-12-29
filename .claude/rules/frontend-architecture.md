@@ -10,8 +10,8 @@ paths:
 
 | Layer | Responsibility | What is NOT there |
 |---|---|---|
-| `src/shell/` | layout, navigation, routing host, auth, error boundary | the name of any domain |
-| `src/shared/` | ui-kit, tokens, http client, hooks, i18n, manifest contract | domain logic |
+| `src/shell/` | layout, navigation, routing host, error boundary | the name of any domain |
+| `src/shared/` | ui-kit, http client, hooks, form messages, manifest contract | domain logic |
 | `src/features/<domain>/` | routes, components, api, state, tests | knowledge of other domains |
 | `src/registry/` | list of manifests | anything but imports and an array |
 
@@ -89,40 +89,45 @@ Every domain exports exactly one public thing — a manifest in `index.ts`. The 
 of the directory is private.
 
 ```ts
-// src/features/music/index.ts
+// src/features/reels/index.ts
 import { lazy } from 'react'
+import LogOutButton from '@/features/reels/components/LogOutButton'
+import { ReelsProvider } from '@/features/reels/state/ReelsProvider'
 import type { FeatureManifest } from '@/shared/featureManifest'
-import { MusicWorkspaceProvider } from '@/features/music/state/MusicWorkspace'
+import { NotesIcon, QueueIcon } from '@/shared/ui/icons'
 
-export const musicFeature: FeatureManifest = {
-  id: 'music',
-  title: 'music-view',
-  basePath: '/music',
-  Provider: MusicWorkspaceProvider,
+export const reelsFeature: FeatureManifest = {
+  id: 'reels',
+  title: 'Rolki',
+  Provider: ReelsProvider,
+  Actions: LogOutButton,
   routes: [
-    { path: '', Component: lazy(() => import('./routes/LibraryRoute')) },
-    { path: 'sets', Component: lazy(() => import('./routes/SetsRoute')) },
+    { path: '', Component: lazy(() => import('./routes/ListRoute')) },
+    { path: 'queue', Component: lazy(() => import('./routes/QueueRoute')) },
   ],
   nav: [
-    { label: 'Biblioteka', to: '' },
-    { label: 'Sety', to: 'sets' },
+    { label: 'Notatki', to: '', Icon: NotesIcon },
+    { label: 'Kolejka', to: 'queue', Icon: QueueIcon },
   ],
 }
 ```
 
 ```ts
 // src/registry/index.ts — the only place that knows every domain
-import { musicFeature } from '@/features/music'
+import { reelsFeature } from '@/features/reels'
 
-export const features: FeatureManifest[] = [musicFeature]
+export const features: FeatureManifest[] = [reelsFeature]
 ```
 
 - Load every route through `lazy()` — never a static import. A statically imported
   route pulls the whole domain into the main bundle and defeats the registry.
-- Write paths in `routes` and `nav` **relative to `basePath`**, never absolutely.
-  A domain that knows its absolute prefix stops being portable.
+- Write paths in `routes` and `nav` **relative to the domain**, never absolutely. The
+  shell puts the domain's `id` in front of them.
 - State shared between a domain's own screens goes in its `Provider`, never in the
   shell. The shell renders the provider without knowing what is inside it.
+- `Provider` wraps the whole page, navigation included, so a domain that needs a login
+  shows the form in its place. The shell knows nothing about logging in.
+- `Actions` is what the domain puts in the header, such as a log out button.
 - Adding a domain is one new directory plus one line in the registry. Nothing else.
 
 ## Routing
@@ -133,3 +138,6 @@ manifest; an unknown domain falls back to the first entry in the registry.
 
 The routing hook lives in `shared/hooks/`, not in `shell/` — domains read and write
 their own filter state through it, and a domain may not import from the shell.
+
+A new screen starts at the top and "back" returns to the same place in the list. The shell
+does it through `useScrollMemory`, so never scroll the page from a route.

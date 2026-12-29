@@ -10,8 +10,8 @@ paths:
 
 | Warstwa | Odpowiedzialność | Czego tam NIE ma |
 |---|---|---|
-| `src/shell/` | layout, nawigacja, host routingu, auth, error boundary | nazwy jakiejkolwiek domeny |
-| `src/shared/` | ui-kit, tokeny, http client, hooki, i18n, kontrakt manifestu | logiki domenowej |
+| `src/shell/` | layout, nawigacja, host routingu, error boundary | nazwy jakiejkolwiek domeny |
+| `src/shared/` | ui-kit, http client, hooki, komunikaty formularzy, kontrakt manifestu | logiki domenowej |
 | `src/features/<domena>/` | routes, components, api, state, testy | wiedzy o innych domenach |
 | `src/registry/` | lista manifestów | czegokolwiek poza importami i tablicą |
 
@@ -91,40 +91,45 @@ Każda domena eksportuje dokładnie jeden publiczny byt — manifest w `index.ts
 Reszta katalogu jest prywatna.
 
 ```ts
-// src/features/music/index.ts
+// src/features/reels/index.ts
 import { lazy } from 'react'
+import LogOutButton from '@/features/reels/components/LogOutButton'
+import { ReelsProvider } from '@/features/reels/state/ReelsProvider'
 import type { FeatureManifest } from '@/shared/featureManifest'
-import { MusicWorkspaceProvider } from '@/features/music/state/MusicWorkspace'
+import { NotesIcon, QueueIcon } from '@/shared/ui/icons'
 
-export const musicFeature: FeatureManifest = {
-  id: 'music',
-  title: 'music-view',
-  basePath: '/music',
-  Provider: MusicWorkspaceProvider,
+export const reelsFeature: FeatureManifest = {
+  id: 'reels',
+  title: 'Rolki',
+  Provider: ReelsProvider,
+  Actions: LogOutButton,
   routes: [
-    { path: '', Component: lazy(() => import('./routes/LibraryRoute')) },
-    { path: 'sets', Component: lazy(() => import('./routes/SetsRoute')) },
+    { path: '', Component: lazy(() => import('./routes/ListRoute')) },
+    { path: 'queue', Component: lazy(() => import('./routes/QueueRoute')) },
   ],
   nav: [
-    { label: 'Biblioteka', to: '' },
-    { label: 'Sety', to: 'sets' },
+    { label: 'Notatki', to: '', Icon: NotesIcon },
+    { label: 'Kolejka', to: 'queue', Icon: QueueIcon },
   ],
 }
 ```
 
 ```ts
 // src/registry/index.ts — jedyne miejsce znające wszystkie domeny
-import { musicFeature } from '@/features/music'
+import { reelsFeature } from '@/features/reels'
 
-export const features: FeatureManifest[] = [musicFeature]
+export const features: FeatureManifest[] = [reelsFeature]
 ```
 
 - Ładuj każdą trasę przez `lazy()` — nigdy statycznym importem. Statycznie
   zaimportowana trasa wciąga całą domenę do głównego bundla i kasuje sens rejestru.
-- Pisz ścieżki w `routes` i `nav` **względem `basePath`**, nigdy absolutnie.
-  Domena, która zna swój absolutny prefiks, przestaje być przenośna.
+- Pisz ścieżki w `routes` i `nav` **względem domeny**, nigdy absolutnie. `id` domeny
+  dokłada z przodu powłoka.
 - Stan dzielony między ekranami jednej domeny idzie do jej `Provider`, nigdy
   do powłoki. Powłoka renderuje providera, nie wiedząc, co jest w środku.
+- `Provider` obejmuje całą stronę razem z nawigacją, więc domena, która wymaga
+  logowania, pokazuje w tym miejscu formularz. Powłoka nic o logowaniu nie wie.
+- `Actions` to przyciski domeny w nagłówku, np. wylogowanie.
 - Dodanie domeny to jeden nowy katalog plus jedna linia w rejestrze. Nic więcej.
 
 ## Routing
@@ -135,3 +140,6 @@ do pierwszej pozycji rejestru.
 
 Hook routingu mieszka w `shared/hooks/`, nie w `shell/` — domeny czytają i zapisują
 przez niego własny stan filtrów, a domenie nie wolno importować z powłoki.
+
+Nowy ekran zaczyna się od góry, a „wstecz" wraca w to samo miejsce listy. Robi to powłoka
+przez `useScrollMemory`, więc nigdy nie przewijaj strony z ekranu.
