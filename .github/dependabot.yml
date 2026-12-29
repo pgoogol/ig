@@ -31,6 +31,29 @@ updates:
       - dependency-name: eclipse-temurin
         update-types: [version-update:semver-major]
 
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      npm:
+        update-types: [minor, patch]
+    ignore:
+      # w pnpm-workspace.yaml stoją dwie wersje naraz, a Dependabot podniósłby obie
+      - dependency-name: typescript
+      # numer główny idzie za Node LTS
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: docker
+    directory: /apps/web
+    schedule:
+      interval: weekly
+    ignore:
+      # jak przy Javie: tylko LTS
+      - dependency-name: node
+        update-types: [version-update:semver-major]
+
   - package-ecosystem: docker-compose
     directory: /deploy/compose
     schedule:

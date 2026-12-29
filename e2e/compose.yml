@@ -1,0 +1,21 @@
+# Zestaw do testów w przeglądarce, dokładany do deploy/compose/docker-compose.yml. Ma własną
+# bazę, port i hasło, nie czyta .env i z niczym na zewnątrz się nie łączy, więc może stać obok
+# zwykłego i nie rusza jego rolek.
+
+name: reels-e2e
+
+services:
+  postgres:
+    ports: !reset []
+
+  reels-service:
+    env_file: !reset []
+    environment:
+      REELS_SCHEDULING_ENABLED: 'false'
+      # skrót hasła „test-password"
+      REELS_WEB_PASSWORD_HASH: $$2a$$04$$rBbqAcuTZOVW1MJrmwnHwewjzcH9/9wdyxzN77yNQrW5XJC3w1Ure
+    ports: !reset []
+
+  web:
+    ports: !override
+      - '127.0.0.1:8094:80'

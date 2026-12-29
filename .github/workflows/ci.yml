@@ -45,6 +45,34 @@ jobs:
           path: services/*/target/site/jacoco/
           if-no-files-found: ignore
 
+  front:
+    name: Front — typy, lint, testy, build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      # wersję pnpm bierze z package.json
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Typy zgodne z kontraktem
+        run: |
+          pnpm --filter @reels/api-client generate
+          git diff --exit-code
+
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+
   # Serwer w Oracle ma procesor ARM, a komputer w domu x86. Każda wersja obrazu
   # buduje się i startuje na swoim sprzęcie, bez emulacji.
   obraz:
@@ -65,10 +93,15 @@ jobs:
       - uses: actions/checkout@v7
 
       # Bez REELS_SCHEDULING_ENABLED=false worker pobierałby rolki z adresu GitHuba.
+      # Skrót hasła powstaje jak w .env.example, a zniekształcony po drodze zatrzymałby start.
       - name: Zbuduj i uruchom
         run: |
-          echo "REELS_API_TOKEN=$(openssl rand -hex 32)" > .env
-          echo "REELS_SCHEDULING_ENABLED=false" >> .env
+          hash=$(docker run --rm caddy:2-alpine caddy hash-password --plaintext test-password)
+          {
+            echo "REELS_API_TOKEN=$(openssl rand -hex 32)"
+            echo "REELS_WEB_PASSWORD_HASH=$hash"
+            echo "REELS_SCHEDULING_ENABLED=false"
+          } > .env
           docker compose up -d --build --wait
 
       - name: Aplikacja odpowiada
@@ -97,6 +130,30 @@ jobs:
         run: |
           docker compose exec -T reels-service yt-dlp --version
           docker compose exec -T reels-service yt-dlp --list-impersonate-targets | grep curl_cffi
+
+      # Chrome jest na maszynie GitHuba, ale tylko na x86
+      - uses: pnpm/action-setup@v6
+        if: matrix.arch == 'amd64'
+
+      - uses: actions/setup-node@v7
+        if: matrix.arch == 'amd64'
+        with:
+          node-version: '26'
+          cache: pnpm
+
+      - name: Widok w przeglądarce
+        if: matrix.arch == 'amd64'
+        run: |
+          pnpm install --frozen-lockfile --filter e2e
+          pnpm e2e
+
+      - name: Ślad nieudanego testu
+        if: failure() && matrix.arch == 'amd64'
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright
+          path: e2e/test-results/
+          if-no-files-found: ignore
 
       - name: Logi
         if: failure()
