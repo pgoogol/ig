@@ -1,0 +1,8 @@
+# Prettier formatuje tylko front
+/*
+!/apps/
+!/libs/
+!/e2e/
+
+# zapisuje go generator, a CI porównuje wynik co do znaku
+*.generated.ts

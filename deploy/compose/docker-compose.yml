@@ -1,6 +1,6 @@
 # Środowisko lokalne. Komendy: CLAUDE.md w katalogu głównym.
 #
-# Porty są wystawione tylko na 127.0.0.1, bo hasło bazy jest jawne.
+# Baza i serwis słuchają tylko na 127.0.0.1, bo hasło bazy jest jawne.
 
 name: reels
 
@@ -39,6 +39,8 @@ services:
     env_file:
       - path: ../../.env
         required: false
+        # bez podstawiania zmiennych, bo skrót hasła ma w sobie znaki $
+        format: raw
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/reels
       SPRING_DATASOURCE_USERNAME: reels
@@ -53,6 +55,22 @@ services:
       timeout: 5s
       retries: 12
       start_period: 40s
+
+  web:
+    build:
+      context: ../..
+      dockerfile: apps/web/Dockerfile
+    depends_on:
+      reels-service:
+        condition: service_healthy
+    ports:
+      # jedyny port widoczny w domowej sieci, żeby widok działał też na telefonie
+      - "8093:80"
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://localhost/"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
 
 volumes:
   postgres-data:
