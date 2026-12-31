@@ -38,9 +38,9 @@ Keep a test next to the file it tests, never in a separate `__tests__` tree.
 ## Styling
 
 - A domain never defines its own colours, spacing, radii or shadows. Take them from
-  the tokens in `shared/`. A literal value in a domain (`#3b82f6`, `padding: 13px`)
+  the tokens in `src/styles.css`. A literal value in a domain (`#3b82f6`, `padding: 13px`)
   is an error.
-- Add a new token to `shared/`, never to a domain.
+- Add a new token there too, in both shades: light and dark.
 - Take icons and UI primitives from the ui-kit. Never duplicate a button in a domain.
 
 ## Forms
@@ -49,7 +49,8 @@ Keep a test next to the file it tests, never in a separate `__tests__` tree.
 - Keep the schema next to the form, inside the domain. Validate on the schema,
   never with conditions scattered across `onChange`.
 - Derive the form value type from the schema (`z.infer`) — never write it twice.
-- Take error messages from i18n in `shared/`, never inline them in a component.
+- Take error messages from `shared/validationMessages.ts`, never inline them in a
+  component.
 - Never gate the submit button on `isValid` alone — handle `isSubmitting` too.
 
 ## Performance

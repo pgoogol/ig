@@ -9,6 +9,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.method.ParameterValidationResult;
@@ -35,8 +36,17 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.UNAUTHORIZED)
     public ErrorResponse handleUnauthenticated(AuthenticationException ex) {
 
-        log.warn("Odrzucono żądanie bez poprawnego tokenu");
+        log.warn("Odrzucono żądanie bez sesji i poprawnego tokenu");
         return ErrorResponse.of(ErrorCodes.UNAUTHORIZED, ExceptionMessageConstants.UNAUTHORIZED);
+    }
+
+    /** Zwykle przeglądarka nie podała tokenu CSRF, bo ma otwartą starą stronę. */
+    @ExceptionHandler(AccessDeniedException.class)
+    @ResponseStatus(HttpStatus.FORBIDDEN)
+    public ErrorResponse handleForbidden(AccessDeniedException ex) {
+
+        log.warn("Odrzucono żądanie: {}", ex.getMessage());
+        return ErrorResponse.of(ErrorCodes.FORBIDDEN, ExceptionMessageConstants.FORBIDDEN);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

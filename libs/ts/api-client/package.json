@@ -1,0 +1,16 @@
+{
+  "name": "@reels/api-client",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/reels.ts"
+  },
+  "scripts": {
+    "generate": "openapi-typescript ../../../contracts/openapi/reels.yaml -o src/reels.generated.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "catalog:"
+  }
+}

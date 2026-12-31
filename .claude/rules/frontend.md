@@ -16,6 +16,16 @@ it into separate applications, never stand a second frontend next to it.
 | [frontend-data.md](frontend-data.md) | HTTP, server state, generated DTO types |
 | [frontend-testing.md](frontend-testing.md) | Vitest, Testing Library, MSW |
 
+## Versions
+
+- Versions live in one place, the `catalog` in `pnpm-workspace.yaml`. A package writes
+  `catalog:`.
+- pnpm refuses a release younger than a day, because a hijacked package usually comes to
+  light within hours. Take the previous release. Never keep the
+  `minimumReleaseAgeExclude` that `pnpm add` writes on its own.
+- TypeScript 7 checks the code. ESLint and `openapi-typescript` still need version 6, which
+  stands in the `js-api` catalog.
+
 ## What enforces what
 
 | Rule | Tool |

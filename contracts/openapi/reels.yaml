@@ -4,8 +4,11 @@ info:
   title: reels API
   version: 1.0.0
   description: |
-    Przyjmuje linki do rolek z Instagrama i pokazuje stan ich przetwarzania.
-    Każde żądanie wymaga nagłówka `Authorization: Bearer <token>`.
+    Przyjmuje linki do rolek z Instagrama, pokazuje stan ich przetwarzania i gotowe notatki.
+
+    Konsola i rozszerzenie podają token w nagłówku `Authorization: Bearer <token>`.
+    Przeglądarka loguje się hasłem i dostaje sesję w ciasteczku. Każde jej żądanie, które
+    coś zmienia, musi powtórzyć w nagłówku `X-XSRF-TOKEN` wartość ciasteczka `XSRF-TOKEN`.
 
 servers:
   - url: http://localhost:8083
@@ -14,11 +17,49 @@ servers:
 tags:
   - name: reels
     description: Rolki w kolejce i ich wyniki
+  - name: session
+    description: Logowanie w przeglądarce
 
 security:
   - apiToken: []
+  - session: []
 
 paths:
+
+  /reels/api/v1/session:
+    get:
+      tags: [session]
+      operationId: getSession
+      summary: Sprawdza, czy przeglądarka jest zalogowana
+      responses:
+        '204': { description: Zalogowana }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [session]
+      operationId: logIn
+      summary: Loguje hasłem
+      description: |
+        Pięć błędnych haseł z jednego adresu blokuje logowanie z niego na 15 minut.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '204': { description: Zalogowano, sesja jest w ciasteczku }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/WrongPassword' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/LoginBlocked' }
+    delete:
+      tags: [session]
+      operationId: logOut
+      summary: Wylogowuje
+      responses:
+        '204': { description: Wylogowano }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /reels/api/v1/reels:
     post:
@@ -27,7 +68,7 @@ paths:
       summary: Dodaje rolki do kolejki
       description: |
         Każdy link dostaje osobny wynik, w tej samej kolejności co w żądaniu.
-        Zły link nie odrzuca pozostałych.
+        Zły link nie odrzuca pozostałych. Nieudana rolka wysłana jeszcze raz zaczyna od zera.
       requestBody:
         required: true
         content:
@@ -41,17 +82,30 @@ paths:
               schema: { $ref: '#/components/schemas/SubmitReelsResponse' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     get:
       tags: [reels]
       operationId: listReels
       summary: Lista rolek, od najnowszej
       parameters:
+        - name: q
+          in: query
+          description: |
+            Słowa z notatki, opisu, autora albo tagów, w dowolnej kolejności. Bez znaczenia są
+            wielkie litery oraz polskie i obce znaki, więc `zurek` znajdzie „Żurek", a `creme`
+            „Crème".
+          schema: { type: string, maxLength: 200 }
         - name: type
           in: query
           description: Rodzaj materiału, np. `Podróże`. Nieznany typ daje pustą listę.
           schema: { type: string }
         - { name: collection, in: query, schema: { type: string } }
-        - { name: status, in: query, schema: { $ref: '#/components/schemas/ReelStatus' } }
+        - name: status
+          in: query
+          description: Kilka stanów naraz podaje się powtórzonym parametrem
+          schema:
+            type: array
+            items: { $ref: '#/components/schemas/ReelStatus' }
         - { name: source, in: query, schema: { $ref: '#/components/schemas/ReelSource' } }
         - { name: page, in: query, schema: { type: integer, format: int32, minimum: 0, default: 0 } }
         - { name: size, in: query, schema: { type: integer, format: int32, minimum: 1, maximum: 100, default: 20 } }
@@ -145,12 +199,68 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NoteNotFound' }
 
+  /reels/api/v1/reels/{shortcode}/video:
+    get:
+      tags: [reels]
+      operationId: getReelVideo
+      summary: Pobrany film
+      description: Nagłówek `Range` zwraca kawałek filmu, więc odtwarzacz może przewijać.
+      parameters:
+        - name: shortcode
+          in: path
+          required: true
+          description: Identyfikator z adresu rolki, np. `DehZj9wggt0`
+          schema: { type: string }
+      responses:
+        '200':
+          description: Cały film
+          content:
+            video/mp4:
+              schema: { type: string, format: binary }
+        '206':
+          description: Kawałek filmu
+          content:
+            video/mp4:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/VideoNotFound' }
+
+  /reels/api/v1/filters:
+    get:
+      tags: [reels]
+      operationId: getFilters
+      summary: Typy i kolekcje, które mają już swoje rolki
+      responses:
+        '200':
+          description: Wartości do filtrów listy
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FiltersResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /reels/api/v1/queue:
+    get:
+      tags: [reels]
+      operationId: getQueue
+      summary: Długość kolejki i kroki, które stoją
+      responses:
+        '200':
+          description: Stan kolejki
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QueueResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
 components:
 
   securitySchemes:
     apiToken:
       type: http
       scheme: bearer
+    session:
+      type: apiKey
+      in: cookie
+      name: REELS_SESSION
 
   responses:
     BadRequest:
@@ -164,13 +274,43 @@ components:
             timestamp: '2026-12-26T12:00:00Z'
             traceId: f869f460-5679-4877-b32c-4f3fa5ac8178
     Unauthorized:
-      description: Brak tokenu albo zły token
+      description: Brak sesji i tokenu albo zły token
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
           example:
             errorCode: UNAUTHORIZED
-            message: 'Wymagany nagłówek Authorization: Bearer <token>'
+            message: 'Zaloguj się albo podaj nagłówek Authorization: Bearer <token>'
+            timestamp: '2026-12-26T12:00:00Z'
+            traceId: f869f460-5679-4877-b32c-4f3fa5ac8178
+    WrongPassword:
+      description: Złe hasło
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example:
+            errorCode: WRONG_PASSWORD
+            message: Złe hasło
+            timestamp: '2026-12-26T12:00:00Z'
+            traceId: f869f460-5679-4877-b32c-4f3fa5ac8178
+    LoginBlocked:
+      description: Za dużo błędnych haseł z tego adresu
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example:
+            errorCode: LOGIN_BLOCKED
+            message: Za dużo błędnych haseł. Spróbuj za 15 minut
+            timestamp: '2026-12-26T12:00:00Z'
+            traceId: f869f460-5679-4877-b32c-4f3fa5ac8178
+    Forbidden:
+      description: Żądanie przeglądarki bez nagłówka `X-XSRF-TOKEN` albo ze złym
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example:
+            errorCode: FORBIDDEN
+            message: Odśwież stronę i spróbuj jeszcze raz, a w konsoli podaj nagłówek Authorization
             timestamp: '2026-12-26T12:00:00Z'
             traceId: f869f460-5679-4877-b32c-4f3fa5ac8178
     NotFound:
@@ -204,7 +344,34 @@ components:
                 timestamp: '2026-12-26T12:00:00Z'
                 traceId: f869f460-5679-4877-b32c-4f3fa5ac8178
 
+    VideoNotFound:
+      description: Nie ma takiej rolki albo jej filmu nie ma na dysku
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            reelNotFound:
+              summary: Nieznana rolka
+              value:
+                errorCode: REEL_NOT_FOUND
+                message: Nie ma rolki DehZj9wggt0
+                timestamp: '2026-12-26T12:00:00Z'
+                traceId: f869f460-5679-4877-b32c-4f3fa5ac8178
+            videoNotFound:
+              summary: Film jeszcze niepobrany albo skasowany
+              value:
+                errorCode: VIDEO_NOT_FOUND
+                message: Nie ma filmu z rolki DehZj9wggt0
+                timestamp: '2026-12-26T12:00:00Z'
+                traceId: f869f460-5679-4877-b32c-4f3fa5ac8178
+
   schemas:
+
+    LoginRequest:
+      type: object
+      required: [password]
+      properties:
+        password: { type: string, maxLength: 72 }
 
     ReelStatus:
       type: string
@@ -270,10 +437,16 @@ components:
         source: { $ref: '#/components/schemas/ReelSource' }
         collection: { type: [string, 'null'] }
         status: { $ref: '#/components/schemas/ReelStatus' }
+        lastError: { type: [string, 'null'] }
+        nextAttemptAt: { type: [string, 'null'], format: date-time }
         contentType:
           type: [string, 'null']
           description: Rodzaj materiału, który nazwała analiza. Lista typów jest otwarta.
           examples: [Podróże, Przepis]
+        title:
+          type: [string, 'null']
+          description: Tytuł notatki, pusty przed analizą
+        summary: { type: [string, 'null'] }
         author: { type: [string, 'null'] }
         createdAt: { type: string, format: date-time }
 
@@ -308,12 +481,77 @@ components:
           type: [string, 'null']
           description: Rodzaj materiału, który nazwała analiza. Lista typów jest otwarta.
           examples: [Podróże, Przepis]
+        note:
+          description: Pusta przed analizą
+          oneOf:
+            - $ref: '#/components/schemas/NoteResponse'
+            - type: 'null'
         author: { type: [string, 'null'] }
         caption: { type: [string, 'null'] }
         durationSeconds: { type: [integer, 'null'], format: int32 }
         downloadedAt: { type: [string, 'null'], format: date-time }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
+
+    NoteResponse:
+      type: object
+      required: [title, summary, sections, missingInfo, tags]
+      properties:
+        title: { type: string }
+        summary: { type: string }
+        sections:
+          type: array
+          description: Dobiera je analiza, więc zależą od tematu
+          items: { $ref: '#/components/schemas/SectionResponse' }
+        missingInfo:
+          type: array
+          description: Czego rolka nie podaje, np. ceny biletu
+          items: { type: string }
+        tags:
+          type: array
+          items: { type: string }
+
+    SectionResponse:
+      type: object
+      required: [heading, numbered, items]
+      properties:
+        heading: { type: string }
+        numbered:
+          type: boolean
+          description: Czy liczy się kolejność punktów
+        items:
+          type: array
+          items: { type: string }
+
+    FiltersResponse:
+      type: object
+      required: [contentTypes, collections]
+      properties:
+        contentTypes:
+          type: array
+          items: { type: string }
+        collections:
+          type: array
+          items: { type: string }
+
+    QueueResponse:
+      type: object
+      required: [toDownload, toAnalyze, downloadedLastDay, pauses]
+      properties:
+        toDownload: { type: integer, format: int64, description: Razem z rolką w trakcie pobierania }
+        toAnalyze: { type: integer, format: int64, description: Razem z rolką w trakcie analizy }
+        downloadedLastDay: { type: integer, format: int64 }
+        pauses:
+          type: array
+          items: { $ref: '#/components/schemas/PauseResponse' }
+
+    PauseResponse:
+      type: object
+      required: [step, until, reason]
+      properties:
+        step: { type: string, enum: [DOWNLOAD, ANALYSIS] }
+        until: { type: string, format: date-time }
+        reason: { type: string }
 
     ErrorResponse:
       type: object

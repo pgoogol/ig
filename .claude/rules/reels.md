@@ -2,6 +2,7 @@
 paths:
   - "services/**"
   - "deploy/**"
+  - "e2e/**"
 ---
 
 # Rules specific to reels
@@ -43,7 +44,7 @@ paths:
 | `reel` | the reel, its queue and repositories |
 | `shared/exception` | `AppException`, error codes, `GlobalExceptionHandler`, `ErrorResponse` |
 | `shared/tracing` | request identifier for logs and error responses |
-| `security` | authentication filters and their properties |
+| `security` | how a request proves who sent it: the token, the password and their settings |
 | `config` | `@Configuration` classes and nothing else |
 
 There is no `common` next to `shared`: two names for the same thing leave every new
@@ -79,6 +80,31 @@ sections, so a workout gets exercises and a trip gets places and costs.
 | token, validation, error format | `@WebMvcTest`, no Docker |
 | pure logic | plain unit test, no Spring |
 | SQL, locks, constraints, transactions, the whole path through REST | `@IntegrationTest` |
+| a screen and its requests | Vitest with MSW, next to the component |
+| whether the browser, Caddy, the service and the database fit together | Playwright in `e2e/` |
+
+Playwright starts its own Compose project and removes it afterwards, volumes included. Never
+point it at the everyday project, because that one holds real notes.
+
+## Two ways in
+
+- The `Authorization` header chooses the way. A request with it is checked by its token and
+  never reaches a session. A request without it needs the session cookie and, when it changes
+  something, the CSRF token too. A new endpoint works both ways at once.
+- Only logging in creates a session. A refused request must not leave one behind, so the
+  request cache stays off.
+- There is one password, and the application knows only its BCrypt hash. The hash contains
+  `$`, so Compose reads `.env` with `format: raw`. Write values there without quotes and
+  without a comment on the same line.
+- Tomcat saves sessions in `/data/sessions` while it closes, so a restart logs nobody out.
+- Caddy is the only thing visible in the home network. Actuator stays behind it.
+
+## Search
+
+- The database computes `reel.search_text` from the note, the caption and the author. A new
+  field of the note becomes searchable only through a migration.
+- The text and the query both go through `plain_text`. Replacing that function does not
+  recompute the rows that exist, so the same migration has to add the column again.
 
 ## Running yt-dlp
 

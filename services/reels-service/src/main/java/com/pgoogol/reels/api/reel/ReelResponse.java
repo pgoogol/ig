@@ -15,6 +15,7 @@ public record ReelResponse(
     @Nullable Instant nextAttemptAt,
     @Nullable String lastError,
     @Nullable String contentType,
+    @Nullable NoteResponse note,
     @Nullable String author,
     @Nullable String caption,
     @Nullable Integer durationSeconds,

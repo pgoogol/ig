@@ -5,6 +5,8 @@ import static com.pgoogol.reels.api.ApiRequests.withJson;
 import static com.pgoogol.reels.reel.ReelRow.reel;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -18,6 +20,8 @@ import com.pgoogol.reels.analysis.AnalysisOutcomeService;
 import com.pgoogol.reels.domain.ingest.Shortcode;
 import com.pgoogol.reels.domain.model.ReelSource;
 import com.pgoogol.reels.domain.model.ReelStatus;
+import com.pgoogol.reels.domain.model.WorkerStep;
+import com.pgoogol.reels.reel.ReelQueue;
 import java.time.Duration;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.DisplayName;
@@ -36,6 +40,9 @@ class ReelApiTest {
 
     @Autowired
     private AnalysisOutcomeService outcomeService;
+
+    @Autowired
+    private ReelQueue reelQueue;
 
     @Autowired
     private JdbcClient jdbcClient;
@@ -138,6 +145,62 @@ class ReelApiTest {
             .andExpect(jsonPath("$.attempts").value(4))
             .andExpect(jsonPath("$.lastError").value("poprzedni błąd"))
             .andExpect(jsonPath("$.contentType").value("Podróże"));
+    }
+
+    @Test
+    @DisplayName("gotowa rolka ma tytuł na liście i całą notatkę w szczegółach")
+    void get_whenReelIsAnalyzed_returnsNote() throws Exception {
+
+        // given
+        reel("some-reel").status(ReelStatus.ANALYZING).insert(jdbcClient);
+        outcomeService.save(new Shortcode("some-reel"), AnalysisFixtures.note());
+
+        // when / then
+        mockMvc.perform(authorized(get(REELS).param("q", "zelazne")))
+            .andExpect(jsonPath("$.content[0].title").value("Żelazne nogi"))
+            .andExpect(jsonPath("$.content[0].summary").value("Kwadrans bez sprzętu."));
+        mockMvc.perform(authorized(get(REELS + "/some-reel")))
+            .andExpect(jsonPath("$.note.title").value("Żelazne nogi"))
+            .andExpect(jsonPath("$.note.summary").value("Kwadrans bez sprzętu."))
+            .andExpect(jsonPath("$.note.sections[0].heading").value("Ćwiczenia"))
+            .andExpect(jsonPath("$.note.sections[0].numbered").value(true))
+            .andExpect(jsonPath("$.note.sections[0].items[1]").value("Żabki: 30 sekund"))
+            .andExpect(jsonPath("$.note.tags", contains("nogi")));
+    }
+
+    @Test
+    @DisplayName("rolka przed analizą ma pustą notatkę")
+    void get_whenReelIsNotAnalyzed_hasNoNote() throws Exception {
+
+        // given
+        reel("some-reel").insert(jdbcClient);
+
+        // when / then
+        mockMvc.perform(authorized(get(REELS + "/some-reel")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.note").value(nullValue()));
+        mockMvc.perform(authorized(get(REELS + "/some-reel/video")))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.errorCode").value("VIDEO_NOT_FOUND"));
+    }
+
+    @Test
+    @DisplayName("kolejka podaje liczby i powód przerwy, a filtry użyte typy")
+    void queueAndFilters_whenAnalysisIsPaused_describeState() throws Exception {
+
+        // given
+        reel("waiting").insert(jdbcClient);
+        reel("travel").status(ReelStatus.ANALYZED).contentType("Podróże").insert(jdbcClient);
+        reelQueue.pause(WorkerStep.ANALYSIS, "limit");
+
+        // when / then
+        mockMvc.perform(authorized(get("/reels/api/v1/queue")))
+            .andExpect(jsonPath("$.toDownload").value(1))
+            .andExpect(jsonPath("$.pauses[0].step").value("ANALYSIS"))
+            .andExpect(jsonPath("$.pauses[0].reason").value("limit"));
+        mockMvc.perform(authorized(get("/reels/api/v1/filters")))
+            .andExpect(jsonPath("$.contentTypes", contains("Podróże")))
+            .andExpect(jsonPath("$.collections", empty()));
     }
 
     @Test

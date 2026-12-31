@@ -1,0 +1,21 @@
+# Domyślnie samo HTTP na porcie 80, do domowej sieci. Z domeną w REELS_SITE_ADDRESS Caddy sam
+# zdobędzie certyfikat i włączy HTTPS.
+{$REELS_SITE_ADDRESS::80} {
+	encode
+
+	# Actuator i dokumentacja API zostają w sieci kontenerów.
+	handle /reels/api/v1/* {
+		reverse_proxy reels-service:8083
+	}
+
+	handle {
+		root /srv
+		file_server
+		header Content-Security-Policy "default-src 'self'; base-uri 'none'; frame-ancestors 'none'"
+		header X-Content-Type-Options nosniff
+		header Referrer-Policy no-referrer
+		header Cache-Control no-cache
+		# nazwa pliku zmienia się razem z treścią
+		header /assets/* Cache-Control "public, max-age=31536000, immutable"
+	}
+}
