@@ -15,7 +15,10 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Jedyne wejście do kolejki, wspólne dla bota, REST, importu i rozszerzenia. */
+/**
+ * Przyjmuje rolkę, na którą ktoś czeka: z bota, ze strony albo z rozszerzenia. Zaległe dodaje
+ * {@link ReelImportService}.
+ */
 @Service
 @RequiredArgsConstructor
 public class ReelIngestService {

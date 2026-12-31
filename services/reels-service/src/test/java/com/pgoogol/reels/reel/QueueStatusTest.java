@@ -26,7 +26,7 @@ class QueueStatusTest {
     private JdbcClient jdbcClient;
 
     @Test
-    @DisplayName("kolejka kroku to rolki czekające i ta, nad którą trwa praca")
+    @DisplayName("kolejka kroku to rolki czekające i ta, nad którą trwa praca, a obok stoi limit")
     void getStatus_whenReelsAreInDifferentStates_countsThemByStep() {
 
         // given
@@ -43,7 +43,8 @@ class QueueStatusTest {
         // then
         assertAll(
             () -> assertThat(status.toDownload()).isEqualTo(3),
-            () -> assertThat(status.toAnalyze()).isEqualTo(1));
+            () -> assertThat(status.toAnalyze()).isEqualTo(1),
+            () -> assertThat(status.dailyImportLimit()).isEqualTo(2));
     }
 
     @Test

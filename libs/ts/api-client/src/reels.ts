@@ -9,6 +9,8 @@ import type { components } from './reels.generated'
 type Schemas = components['schemas']
 
 export type FiltersResponse = Schemas['FiltersResponse']
+export type ImportRequest = Schemas['ImportRequest']
+export type ImportResponse = Schemas['ImportResponse']
 export type LoginRequest = Schemas['LoginRequest']
 export type NoteResponse = Schemas['NoteResponse']
 export type PauseResponse = Schemas['PauseResponse']
