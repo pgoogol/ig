@@ -106,6 +106,19 @@ point it at the everyday project, because that one holds real notes.
 - The text and the query both go through `plain_text`. Replacing that function does not
   recompute the rows that exist, so the same migration has to add the column again.
 
+## Import
+
+- The browser reads the Instagram export and sends only the chosen links to `POST /imports`.
+  The archive weighs hundreds of megabytes and holds private messages, so it never leaves the
+  device.
+- Labels in the export are in the language of the account, so the reader goes by structure:
+  only a link to a post has `href`, and a collection starts with its name. Text is UTF-8
+  written as one character per byte.
+- An import adds only reels the service does not know. It leaves the others alone, failed ones
+  too, or every import would bring back all the deleted reels.
+- `daily-import-limit` is checked at the download, and through it covers the analysis. New
+  links share the Gemini quota, so keep the limit below it.
+
 ## Running yt-dlp
 
 - Build the command as a list of arguments. Never go through a shell.
