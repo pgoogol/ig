@@ -10,6 +10,7 @@ reels:
     daily-import-limit: 2
   security:
     api-token: test-token-test-token-test-token
+    extension-token: extension-test-token-extension-test-token
   web-login:
     # test-password, z najniższym kosztem, żeby testy nie czekały
     password-hash: $2a$04$rBbqAcuTZOVW1MJrmwnHwewjzcH9/9wdyxzN77yNQrW5XJC3w1Ure

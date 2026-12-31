@@ -11,7 +11,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Sprawdza, czy przeglądarka jest zalogowana */
+        /** Sprawdza sesję albo token */
         get: operations["getSession"];
         put?: never;
         /**
@@ -478,7 +478,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Zalogowana */
+            /** @description Zalogowana przeglądarka albo dobry token */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -687,7 +687,10 @@ export interface operations {
     };
     importReels: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Tylko policz. Rozszerzenie sprawdza tak, czy doszło już do znanych rolek */
+                dryRun?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;

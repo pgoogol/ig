@@ -39,7 +39,7 @@ class ReelImportServiceTest {
             saved("aa-oldest", "Remont"));
 
         // when
-        int added = reelImportService.importAll(reels);
+        int added = reelImportService.importAll(reels, false);
 
         // then
         List<Reel> stored = reelRepository.findAll(Sort.by("createdAt"));
@@ -64,7 +64,8 @@ class ReelImportServiceTest {
         reel("known-reel").status(status).attempts(2).insert(jdbcClient);
 
         // when
-        int added = reelImportService.importAll(List.of(saved("known-reel", "Na lato")));
+        List<SavedReel> reels = List.of(saved("known-reel", "Na lato"));
+        int added = reelImportService.importAll(reels, false);
 
         // then
         Reel stored = reelRepository.findByShortcode("known-reel").orElseThrow();
@@ -85,11 +86,27 @@ class ReelImportServiceTest {
             saved("reel-two", null));
 
         // when
-        int added = reelImportService.importAll(reels);
+        int added = reelImportService.importAll(reels, false);
 
         // then
         assertThat(added).isEqualTo(2);
         assertThat(reelRepository.count()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("próba na sucho liczy nowe rolki, ale żadnej nie zapisuje")
+    void importAll_whenDryRun_savesNothing() {
+
+        // given
+        reel("known-reel").insert(jdbcClient);
+        List<SavedReel> reels = List.of(saved("known-reel", null), saved("new-reel", null));
+
+        // when
+        int added = reelImportService.importAll(reels, true);
+
+        // then
+        assertThat(added).isEqualTo(1);
+        assertThat(reelRepository.findByShortcode("new-reel")).isEmpty();
     }
 
     private static SavedReel saved(String shortcode, String collection) {

@@ -6,7 +6,8 @@ info:
   description: |
     Przyjmuje linki do rolek z Instagrama, pokazuje stan ich przetwarzania i gotowe notatki.
 
-    Konsola i rozszerzenie podają token w nagłówku `Authorization: Bearer <token>`.
+    Konsola i rozszerzenie podają token w nagłówku `Authorization: Bearer <token>`, każde
+    własny. Token rozszerzenia pozwala tylko dodawać rolki i sprawdzić, czy sam działa.
     Przeglądarka loguje się hasłem i dostaje sesję w ciasteczku. Każde jej żądanie, które
     coś zmienia, musi powtórzyć w nagłówku `X-XSRF-TOKEN` wartość ciasteczka `XSRF-TOKEN`.
 
@@ -30,9 +31,9 @@ paths:
     get:
       tags: [session]
       operationId: getSession
-      summary: Sprawdza, czy przeglądarka jest zalogowana
+      summary: Sprawdza sesję albo token
       responses:
-        '204': { description: Zalogowana }
+        '204': { description: Zalogowana przeglądarka albo dobry token }
         '401': { $ref: '#/components/responses/Unauthorized' }
     post:
       tags: [session]
@@ -233,6 +234,11 @@ paths:
       description: |
         Rolka, którą serwis już zna, zostaje bez zmian, także nieudana. Zaległe czekają, aż
         skończą się pozostałe, i schodzą najwyżej po `dailyImportLimit` na dobę.
+      parameters:
+        - name: dryRun
+          in: query
+          description: Tylko policz. Rozszerzenie sprawdza tak, czy doszło już do znanych rolek
+          schema: { type: boolean, default: false }
       requestBody:
         required: true
         content:

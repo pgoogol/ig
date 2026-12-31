@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -18,10 +19,11 @@ public class ImportController {
     private final ReelImportService reelImportService;
 
     @PostMapping
-    public ImportResponse importReels(@Valid @RequestBody ImportRequest request) {
+    public ImportResponse importReels(@Valid @RequestBody ImportRequest request,
+                                      @RequestParam(defaultValue = "false") boolean dryRun) {
 
         List<SavedReel> reels = request.reels();
-        int added = reelImportService.importAll(reels);
+        int added = reelImportService.importAll(reels, dryRun);
         return new ImportResponse(added, reels.size() - added);
     }
 }

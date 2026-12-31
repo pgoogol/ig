@@ -31,32 +31,35 @@ public class ApiTokenFilter extends OncePerRequestFilter {
                                     FilterChain filterChain) throws ServletException, IOException {
 
         String header = request.getHeader(HttpHeaders.AUTHORIZATION);
-        if (isValid(header)) {
+        if (carries(properties.apiToken(), header)) {
 
-            authenticate();
+            authenticate("ROLE_API");
+        } else if (carries(properties.extensionToken(), header)) {
+
+            authenticate("ROLE_EXTENSION");
         }
         filterChain.doFilter(request, response);
     }
 
-    private boolean isValid(@Nullable String header) {
+    private static boolean carries(String token, @Nullable String header) {
 
-        if (!properties.hasToken()) {
+        if (token.isBlank()) {
 
             return false;
         }
         String actual = Objects.requireNonNullElse(header, "");
-        String expected = BEARER + properties.apiToken();
+        String expected = BEARER + token;
         byte[] actualBytes = actual.getBytes(StandardCharsets.UTF_8);
         byte[] expectedBytes = expected.getBytes(StandardCharsets.UTF_8);
         // porównanie w stałym czasie: czas odpowiedzi nie zdradza, ile znaków się zgadza
         return MessageDigest.isEqual(actualBytes, expectedBytes);
     }
 
-    private void authenticate() {
+    private static void authenticate(String role) {
 
-        SimpleGrantedAuthority authority = new SimpleGrantedAuthority("ROLE_API");
+        SimpleGrantedAuthority authority = new SimpleGrantedAuthority(role);
         UsernamePasswordAuthenticationToken authentication =
-            UsernamePasswordAuthenticationToken.authenticated("api", null, List.of(authority));
+            UsernamePasswordAuthenticationToken.authenticated("token", null, List.of(authority));
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(authentication);
         SecurityContextHolder.setContext(context);
