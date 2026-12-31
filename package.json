@@ -21,7 +21,6 @@
     "eslint-import-resolver-typescript": "catalog:",
     "eslint-plugin-boundaries": "catalog:",
     "eslint-plugin-react-hooks": "catalog:",
-    "openapi-typescript": "catalog:",
     "prettier": "catalog:",
     "typescript": "catalog:js-api",
     "typescript-eslint": "catalog:"

@@ -7,10 +7,11 @@
     ".": "./src/reels.ts"
   },
   "scripts": {
-    "generate": "openapi-typescript ../../../contracts/openapi/reels.yaml -o src/reels.generated.ts",
+    "generate": "json2ts -i ../../../contracts/openapi/reels.yaml -o src/reels.generated.ts --ignoreMinAndMaxItems",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
+    "json-schema-to-typescript": "catalog:",
     "typescript": "catalog:"
   }
 }
