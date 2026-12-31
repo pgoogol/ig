@@ -7,6 +7,12 @@ const dateTime = new Intl.DateTimeFormat('pl', {
   minute: '2-digit',
 })
 
+const days = new Intl.NumberFormat('pl', { style: 'unit', unit: 'day', unitDisplay: 'long' })
+
+export function formatDays(count: number): string {
+  return days.format(count)
+}
+
 export function formatDate(iso: string): string {
   return date.format(new Date(iso))
 }

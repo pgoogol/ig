@@ -4,6 +4,7 @@ import type {
   ReelResponse,
   ReelSummaryResponse,
 } from '@reels/api-client'
+import { strToU8, zipSync } from 'fflate'
 
 const base = {
   shortcode: 'ZAKOPANE001',
@@ -70,5 +71,67 @@ export const aFailedReel = {
 } as const
 
 export function aQueue(overrides: Partial<QueueResponse> = {}): QueueResponse {
-  return { toDownload: 2, toAnalyze: 1, downloadedLastDay: 7, pauses: [], ...overrides }
+  return {
+    toDownload: 2,
+    toAnalyze: 1,
+    downloadedLastDay: 7,
+    dailyImportLimit: 15,
+    pauses: [],
+    ...overrides,
+  }
+}
+
+/** Archiwum z plikami JSON, w tym samym katalogu i tak samo bez kompresji jak prawdziwe. */
+export function anArchive(files: Record<string, unknown>): File {
+  const entries = Object.entries(files).map(([name, content]) => [
+    `your_instagram_activity/saved/${name}`,
+    strToU8(JSON.stringify(content)),
+  ])
+  return new File([zipSync(Object.fromEntries(entries), { level: 0 })], 'instagram.zip')
+}
+
+/** Zmyślony eksport z polskiego konta, z budową i kodowaniem prawdziwego. */
+export function anExport(): File {
+  const lamp = exportedPost('reel/LAMPA000001')
+  const tatry = exportedPost('reel/TATRY000001')
+  const photo = exportedPost('p/ZDJECIE0001')
+  const loose = exportedPost('reel/LUZEM000001')
+  const live = exportedPost('tv/NAGRANIE001')
+  return anArchive({
+    'saved_posts.json': [lamp, tatry, photo, loose, live].map(entry),
+    'saved_collections.json': [
+      exportedCollection('Święta', [lamp, tatry, photo]),
+      exportedCollection('Remont', [lamp, live]),
+    ],
+  })
+}
+
+function entry(fields: unknown[]) {
+  return { timestamp: 1795686897, media: [], label_values: fields }
+}
+
+function exportedPost(path: string) {
+  const url = `https://www.instagram.com/${path}/`
+  const owner = [
+    { label: 'Adres URL', value: 'https://autor.example/' },
+    { label: bytes('Nazwa użytkownika'), value: 'autor' },
+  ]
+  return [
+    { label: 'Adres URL', value: url, href: url },
+    { label: 'Napisy', value: '' },
+    { title: bytes('Właściciel'), dict: [{ title: '', dict: owner }] },
+  ]
+}
+
+function exportedCollection(name: string, posts: unknown[][]) {
+  return entry([
+    { label: 'Nazwa', value: bytes(name) },
+    { label: 'Czas aktualizacji', timestamp_value: 1795686897 },
+    { title: 'Multimedia', dict: posts.map((dict) => ({ title: '', dict })) },
+  ])
+}
+
+/** Tak eksport zapisuje tekst: jeden znak na każdy bajt UTF-8. */
+function bytes(text: string): string {
+  return String.fromCharCode(...new TextEncoder().encode(text))
 }

@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import type { SubmitItemResponse } from '@reels/api-client'
 import { useForm } from 'react-hook-form'
 
+import ImportForm from '@/features/reels/components/ImportForm'
 import { outcomeLabels } from '@/features/reels/labels'
 import { useAddReels } from '@/features/reels/state/queries'
 import { buildHash } from '@/shared/hooks/useHashRoute'
@@ -68,6 +69,7 @@ export default function AddRoute() {
           </ul>
         </section>
       )}
+      <ImportForm />
     </>
   )
 }

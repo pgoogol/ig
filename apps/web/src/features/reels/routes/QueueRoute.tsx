@@ -32,6 +32,11 @@ export default function QueueRoute() {
           <Counter label="Pobrane przez dobę" value={queue.downloadedLastDay} />
         </dl>
       )}
+      {queue && queue.toDownload > queue.dailyImportLimit && (
+        <p className="muted">
+          Rolki z importu schodzą po {queue.dailyImportLimit} na dobę, a nowe linki je wyprzedzają.
+        </p>
+      )}
       <ReelList heading="W toku" filters={PENDING} empty="Nic nie czeka." />
       <ReelList heading="Nieudane" filters={FAILED} empty="Żadna rolka nie zawiodła." />
     </>

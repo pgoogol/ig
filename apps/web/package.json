@@ -18,6 +18,7 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-hook-form": "catalog:",
+    "unzipit": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -28,6 +29,7 @@
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
+    "fflate": "catalog:",
     "jsdom": "catalog:",
     "msw": "catalog:",
     "typescript": "catalog:",

@@ -52,6 +52,23 @@ describe('kolejka', () => {
     expect(screen.getByText('Pobieranie trwało za długo')).toBeInTheDocument()
   })
 
+  it('przy długiej kolejce tłumaczy, dlaczego import schodzi powoli', async () => {
+    server.use(http.get(`${BASE}/queue`, () => HttpResponse.json(aQueue({ toDownload: 16 }))))
+
+    renderRoute(<QueueRoute />)
+
+    expect(await screen.findByText(/^Rolki z importu schodzą po 15 na dobę/)).toBeInTheDocument()
+  })
+
+  it('krótka kolejka obywa się bez tego zdania', async () => {
+    server.use(http.get(`${BASE}/queue`, () => HttpResponse.json(aQueue({ toDownload: 15 }))))
+
+    renderRoute(<QueueRoute />)
+
+    expect(await screen.findByText('Do pobrania')).toBeInTheDocument()
+    expect(screen.queryByText(/^Rolki z importu/)).not.toBeInTheDocument()
+  })
+
   it('nieudaną rolkę można ponowić z listy, a potwierdzenie zostaje, choć ona znika', async () => {
     const user = userEvent.setup()
     renderRoute(<QueueRoute />)
