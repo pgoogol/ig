@@ -1,8 +1,13 @@
--- Szukanie nie rozróżnia wielkości liter ani polskich znaków, więc „zurek" znajdzie „Żurek".
--- Wspólna funkcja pilnuje, żeby zapytanie i treść rolki przeszły tę samą zamianę.
+-- Szukanie nie rozróżnia wielkości liter ani znaków takich jak „ż" czy „é": „zurek" znajdzie
+-- „Żurek", a „creme brulee" „Crème brûlée". Zamiana obejmuje tylko wpisane słowa i kopię do
+-- szukania, czyli kolumnę search_text. Notatka zostaje bez zmian.
+create extension if not exists unaccent;
+
+-- Wspólna funkcja pilnuje, żeby zapytanie i treść rolki przeszły tę samą zamianę. Jest
+-- immutable, bo tylko taka może liczyć kolumnę, a samo unaccent nią nie jest.
 create or replace function plain_text(value text) returns text
     language sql immutable parallel safe
-    return translate(lower(value), 'ąćęłńóśźż', 'acelnoszz');
+    return lower(unaccent(value));
 
 -- Każde słowo zapytania musi gdzieś wystąpić, w dowolnej kolejności i także jako część
 -- dłuższego: „cytryn" znajdzie cytrynę i cytryny.

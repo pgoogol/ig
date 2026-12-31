@@ -495,7 +495,8 @@ export interface operations {
             query?: {
                 /**
                  * @description Słowa z notatki, opisu, autora albo tagów, w dowolnej kolejności. Bez znaczenia są
-                 *     wielkie litery i polskie znaki, więc `zurek` znajdzie „Żurek".
+                 *     wielkie litery oraz polskie i obce znaki, więc `zurek` znajdzie „Żurek", a `creme`
+                 *     „Crème".
                  */
                 q?: string;
                 /** @description Rodzaj materiału, np. `Podróże`. Nieznany typ daje pustą listę. */

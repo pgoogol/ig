@@ -35,7 +35,7 @@ class ReelQueryServiceTest {
     @BeforeEach
     void insertReels() {
 
-        reel("workout").status(ReelStatus.ANALYZING).caption("Nogi w 15 minut 100%")
+        reel("workout").status(ReelStatus.ANALYZING).caption("Nogi z Zoë w 15 minut 100%")
             .insert(jdbcClient);
         analysisOutcomeService.save(new Shortcode("workout"), AnalysisFixtures.note());
         reel("travel").status(ReelStatus.ANALYZED).contentType("Podróże").collection("Na lato")
@@ -44,7 +44,7 @@ class ReelQueryServiceTest {
     }
 
     @ParameterizedTest
-    @DisplayName("szuka w tytule, podsumowaniu, sekcjach, tagach i opisie, bez polskich znaków")
+    @DisplayName("szuka w tytule, podsumowaniu, sekcjach, tagach i opisie, bez ogonków i kropek")
     @ValueSource(strings = {
         "żelazne",
         "ZELAZNE",
@@ -56,6 +56,7 @@ class ReelQueryServiceTest {
         "wykrok",
         "trening",
         "minut 100%",
+        "zoe",
         "  nogi  "
     })
     void search_whenWordsMatch_findsReel(String words) {

@@ -190,7 +190,7 @@ Porty w domenie: `VideoDownloader`, `ContentAnalyzer`, `NotificationSender`. Wyn
 **Gałąź:** `etap-5-web`
 
 1. Backend:
-   - migracja `wyszukiwanie`: kolumna `search_text`, którą liczy sama baza, bez wielkich liter i polskich znaków, więc „zurek" znajdzie „Żurek". Zawiera tytuł, podsumowanie, treść sekcji, tagi, typ, opis i autora. Każde wpisane słowo musi gdzieś wystąpić, choćby jako część dłuższego
+   - migracja `wyszukiwanie`: kolumna `search_text`, którą liczy sama baza, bez wielkich liter oraz polskich i obcych znaków (`unaccent`), więc „zurek" znajdzie „Żurek", a „creme" „Crème". Notatka zostaje bez zmian. Kolumna zawiera tytuł, podsumowanie, treść sekcji, tagi, typ, opis i autora. Każde wpisane słowo musi gdzieś wystąpić, choćby jako część dłuższego
    - notatka w `GET …/{shortcode}`, a na liście jej tytuł i podsumowanie, powód błędu i termin następnej próby
    - parametr `q` i kilka stanów naraz na liście, `GET …/{shortcode}/video` z przewijaniem (Range), `GET /reels/api/v1/queue` i `GET /reels/api/v1/filters` z typami i kolekcjami, które mają już swoje rolki
    - logowanie jednym hasłem: skrót BCrypt w zmiennej środowiskowej, sesja, która kończy się po miesiącu bez wizyty, CSRF, blokada adresu na 15 minut po pięciu błędnych hasłach. Token Bearer zostaje dla konsoli i rozszerzenia

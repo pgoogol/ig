@@ -92,7 +92,8 @@ paths:
           in: query
           description: |
             Słowa z notatki, opisu, autora albo tagów, w dowolnej kolejności. Bez znaczenia są
-            wielkie litery i polskie znaki, więc `zurek` znajdzie „Żurek".
+            wielkie litery oraz polskie i obce znaki, więc `zurek` znajdzie „Żurek", a `creme`
+            „Crème".
           schema: { type: string, maxLength: 200 }
         - name: type
           in: query
