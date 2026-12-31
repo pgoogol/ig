@@ -172,26 +172,6 @@ class ReelIngestServiceTest {
     }
 
     @Test
-    @DisplayName("import nie zabiera pierwszeństwa rolce z bota")
-    void submit_whenBotReelComesAgainFromImport_keepsBotSource() {
-
-        // given
-        reel(CODE).chatId(CHAT).insert(jdbcClient);
-
-        // when
-        SubmitResult result =
-            reelIngestService.submit(SHORTCODE, ReelSource.META_EXPORT, "Przepisy", null);
-
-        // then
-        Reel stored = stored();
-        assertAll(
-            () -> assertThat(result).isEqualTo(new InProgress()),
-            () -> assertThat(stored.getSource()).isEqualTo(ReelSource.TELEGRAM),
-            () -> assertThat(stored.getChatId()).isEqualTo(CHAT),
-            () -> assertThat(stored.getCollection()).isEqualTo("Przepisy"));
-    }
-
-    @Test
     @DisplayName("ten sam link wysłany kilka razy naraz tworzy jedną rolkę")
     void submit_whenCalledConcurrently_createsSingleReel() throws Exception {
 

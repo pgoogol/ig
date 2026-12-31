@@ -225,6 +225,29 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/VideoNotFound' }
 
+  /reels/api/v1/imports:
+    post:
+      tags: [reels]
+      operationId: importReels
+      summary: Dodaje zaległe rolki, np. zapisane na Instagramie
+      description: |
+        Rolka, którą serwis już zna, zostaje bez zmian, także nieudana. Zaległe czekają, aż
+        skończą się pozostałe, i schodzą najwyżej po `dailyImportLimit` na dobę.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ImportRequest' }
+      responses:
+        '200':
+          description: Ile rolek przybyło
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /reels/api/v1/filters:
     get:
       tags: [reels]
@@ -428,6 +451,37 @@ components:
           format: int64
           description: Miejsce w kolejce, tylko dla `QUEUED`
 
+    ImportRequest:
+      type: object
+      required: [reels]
+      properties:
+        reels:
+          type: array
+          minItems: 1
+          maxItems: 10000
+          description: Do kolejki trafią w tej kolejności
+          items: { $ref: '#/components/schemas/SavedReel' }
+
+    SavedReel:
+      type: object
+      required: [url]
+      properties:
+        url: { type: string, maxLength: 2048 }
+        collection:
+          type: string
+          maxLength: 200
+          description: Nazwa kolekcji z Instagrama, podpowiedź dla analizy
+
+    ImportResponse:
+      type: object
+      required: [added, skipped]
+      properties:
+        added: { type: integer, format: int32 }
+        skipped:
+          type: integer
+          format: int32
+          description: Serwis już je znał albo link nie prowadzi do rolki
+
     ReelSummaryResponse:
       type: object
       required: [shortcode, url, source, status, createdAt]
@@ -536,11 +590,15 @@ components:
 
     QueueResponse:
       type: object
-      required: [toDownload, toAnalyze, downloadedLastDay, pauses]
+      required: [toDownload, toAnalyze, downloadedLastDay, dailyImportLimit, pauses]
       properties:
         toDownload: { type: integer, format: int64, description: Razem z rolką w trakcie pobierania }
         toAnalyze: { type: integer, format: int64, description: Razem z rolką w trakcie analizy }
         downloadedLastDay: { type: integer, format: int64 }
+        dailyImportLimit:
+          type: integer
+          format: int32
+          description: Tyle zaległych rolek z importu schodzi najwyżej przez dobę
         pauses:
           type: array
           items: { $ref: '#/components/schemas/PauseResponse' }

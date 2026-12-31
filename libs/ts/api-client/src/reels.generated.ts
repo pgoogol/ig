@@ -102,6 +102,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reels/api/v1/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dodaje zaległe rolki, np. zapisane na Instagramie
+         * @description Rolka, którą serwis już zna, zostaje bez zmian, także nieudana. Zaległe czekają, aż
+         *     skończą się pozostałe, i schodzą najwyżej po `dailyImportLimit` na dobę.
+         */
+        post: operations["importReels"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reels/api/v1/filters": {
         parameters: {
             query?: never;
@@ -180,6 +201,24 @@ export interface components {
              * @description Miejsce w kolejce, tylko dla `QUEUED`
              */
             position?: number | null;
+        };
+        ImportRequest: {
+            /** @description Do kolejki trafią w tej kolejności */
+            reels: components["schemas"]["SavedReel"][];
+        };
+        SavedReel: {
+            url: string;
+            /** @description Nazwa kolekcji z Instagrama, podpowiedź dla analizy */
+            collection?: string;
+        };
+        ImportResponse: {
+            /** Format: int32 */
+            added: number;
+            /**
+             * Format: int32
+             * @description Serwis już je znał albo link nie prowadzi do rolki
+             */
+            skipped: number;
         };
         ReelSummaryResponse: {
             shortcode: string;
@@ -279,6 +318,11 @@ export interface components {
             toAnalyze: number;
             /** Format: int64 */
             downloadedLastDay: number;
+            /**
+             * Format: int32
+             * @description Tyle zaległych rolek z importu schodzi najwyżej przez dobę
+             */
+            dailyImportLimit: number;
             pauses: components["schemas"]["PauseResponse"][];
         };
         PauseResponse: {
@@ -639,6 +683,33 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["VideoNotFound"];
+        };
+    };
+    importReels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Ile rolek przybyło */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getFilters: {

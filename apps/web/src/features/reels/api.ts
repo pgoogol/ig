@@ -2,6 +2,8 @@
 
 import type {
   FiltersResponse,
+  ImportRequest,
+  ImportResponse,
   LoginRequest,
   QueueResponse,
   ReelPageResponse,
@@ -72,6 +74,12 @@ export const api = {
   async addReels(urls: string[]): Promise<SubmitReelsResponse> {
     const request: SubmitReelsRequest = { urls, source: 'API' }
     const response = await mutate('POST', `${BASE}/reels`, request)
+    return response.json()
+  },
+
+  async importReels(reels: ImportRequest['reels']): Promise<ImportResponse> {
+    const request: ImportRequest = { reels }
+    const response = await mutate('POST', `${BASE}/imports`, request)
     return response.json()
   },
 

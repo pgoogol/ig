@@ -187,7 +187,7 @@ public class Reel {
     public boolean join(ReelSource newSource, @Nullable String newCollection,
                         @Nullable Long newChatId, Instant now) {
 
-        boolean promoted = source.isBacklog() && !newSource.isBacklog();
+        boolean promoted = source.isBacklog();
         if (promoted) {
 
             source = newSource;

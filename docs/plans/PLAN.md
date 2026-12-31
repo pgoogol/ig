@@ -50,7 +50,7 @@ CLAUDE.md, pom.xml, mvnw, lombok.config, .env.example
 .claude/rules/, docs/rules-pl/, docs/plans/PLAN.md
 contracts/openapi/reels.yaml
 services/reels-domain/    com.pgoogol.reels.domain   czysta Java
-  model  ingest  render  retry  importer  port
+  model  ingest  download  analysis  notification  render  retry  port
 services/reels-service/   com.pgoogol.reels          Spring Boot
   reel  ingest  download  analysis  notification  telegram  security  config
   api/<zasób>  shared/<temat>
@@ -139,7 +139,7 @@ Porty w domenie: `VideoDownloader`, `ContentAnalyzer`, `NotificationSender`. Wyn
    | `Misconfigured` | brak sieci albo proxy, pełny dysk, zła konfiguracja | worker staje na 30 min, rolka nie traci próby |
 
 6. Plik powstaje w `/data/reels/tmp`, a po sprawdzeniu trafia do `/data/reels/{shortcode}.mp4`.
-7. `DownloadWorker`: weź rolkę z kolejki, pobierz, zapisz wynik. Jedna rolka na raz, 60 s odstępu. Limit importu `reels.queue.daily-import-limit` = 50 na 24 godziny, więc 300 zaległych przejdzie w około tydzień.
+7. `DownloadWorker`: weź rolkę z kolejki, pobierz, zapisz wynik. Jedna rolka na raz, 60 s odstępu. Limit importu `reels.queue.daily-import-limit` na 24 godziny, od etapu 6 równy 15.
 8. `/actuator/health` pokazuje wersję yt-dlp i to, czy worker jest wstrzymany.
 
 **Testy:** klasyfikator na zapisanych komunikatach, `ProcessRunner` na skrypcie udającym yt-dlp (sukces, zawieszenie, duży stderr), worker na fake'u portu, limit dzienny, przerwa po restarcie.
@@ -215,15 +215,13 @@ Porty w domenie: `VideoDownloader`, `ContentAnalyzer`, `NotificationSender`. Wyn
 
 **Gałąź:** `etap-6-import`
 
-1. Oglądam strukturę twojego prawdziwego ZIP-a. Do repo trafia tylko mała, zmyślona próbka.
-2. `MetaExportParser` w domenie: zapisane posty i kolekcje, z limitem rozmiaru i liczby plików w archiwum.
-3. `POST /reels/api/v1/imports/meta` z parametrem `collections` i formularz w widoku: wgranie, wybór kolekcji, podsumowanie.
-4. Bot wysyła liczbę dodanych i pominiętych.
-5. Osobny dzienny limit analiz z importu, tak jak przy pobieraniu. Bez niego zaległe rolki zużyją rano całą darmową pulę Gemini i nowy link z bota poczeka do następnego dnia.
+1. Budowę plików biorę z twojego prawdziwego ZIP-a. Do repo trafia tylko mała, zmyślona próbka.
+2. ZIP czyta przeglądarka, na ekranie „Dodaj". Archiwum waży setki megabajtów i są w nim rozmowy, a serwis potrzebuje z niego samych linków. Czytnik nie patrzy na etykiety pól, bo te są w języku konta.
+3. Wybierasz kolekcje i widzisz, ile w nich rolek i ile potrwa import. Zwykłe posty (`/p/`) są pominięte.
+4. `POST /reels/api/v1/imports` przyjmuje linki z nazwami kolekcji, od ostatnio zapisanej, i zwraca liczbę dodanych i pominiętych. Rolki, które serwis już zna, zostają bez zmian, także nieudane.
+5. Jeden dzienny limit na cały import, `REELS_DAILY_IMPORT_LIMIT`, domyślnie 15. Obejmuje pobranie, a przez nie i analizę, więc z 20 darmowych zapytań Gemini zostaje część dla nowych linków. `GET /reels/api/v1/queue` podaje ten limit widokowi.
 
-**Do decyzji przed etapem:** przy 20 darmowych zapytaniach dziennie 300 zaległych rolek zajmie ponad dwa tygodnie. Szybciej będzie na płatnym tierze, gdzie rolka kosztuje ok. 0,035 $ w Helium i 0,007 $ we Flash-Lite. Za darmo pomoże drugi model, bo Helium i 3.8 Flash mają osobne limity. Flash-Lite gubi treść rolek, w których nikt nie mówi.
-
-**Testy:** próbka eksportu, duplikaty, wybrane kolekcje, uszkodzony i zbyt duży ZIP.
+**Testy:** zmyślona próbka z budową prawdziwego eksportu, polskie znaki w nazwach, rolka w kilku kolekcjach, zły plik, znane rolki w każdym stanie, kolejność, cała droga w przeglądarce.
 
 **Sprawdzasz:** zaległe rolki są w kolejce z nazwami kolekcji, a nowy link z bota je wyprzedza.
 
@@ -250,10 +248,10 @@ Porty w domenie: `VideoDownloader`, `ContentAnalyzer`, `NotificationSender`. Wyn
 
 1. TypeScript, Manifest V3, uprawnienia tylko do Instagrama i adresu twojego serwera.
 2. Przycisk „Wyślij" na stronie rolki.
-3. Przycisk „Synchronizuj" na stronie zapisanych: przewija listę, zbiera linki z nazwą kolekcji i wysyła paczkami.
+3. Przycisk „Synchronizuj" na stronie zapisanych: przewija listę, zbiera linki z nazwą kolekcji i wysyła je do `POST /reels/api/v1/imports`, tak jak import z etapu 6.
 4. Opcje: adres serwera i token. Żądania wysyła service worker. Rozszerzenie dostaje osobny token, żeby dało się go unieważnić bez wymiany głównego.
 
-**Testy:** zbieranie linków na zapisanych fragmentach HTML, wysyłka paczek, zły token.
+**Testy:** zbieranie linków na zapisanych fragmentach HTML, wysyłka, zły token.
 
 **Sprawdzasz:** wysyłasz rolkę jednym kliknięciem, a synchronizacja podaje liczbę nowych.
 
@@ -296,7 +294,7 @@ Wariant AWS, Kafka, wielu użytkowników oraz przekazywanie przepisów do `kitch
 - Kolejka przyjmuje krok (`WorkerStep.DOWNLOAD`, `ANALYSIS`), a nie parę stanów, więc nie da się pominąć kroku.
 - Polityka „5 min, 30 min, 2 h" oznacza pierwszą próbę i trzy ponowienia. Czwarta porażka daje FAILED.
 - Rolka bez odbiorcy przejmuje czat także wtedy, gdy już się przetwarza, więc wynik wróci do bota.
-- Do ustalenia w etapie 6: ponowny import tego samego ZIP-a wrzuci do kolejki wszystkie rolki w FAILED, także usunięte.
+- Rolka w FAILED wysłana jeszcze raz wraca do kolejki. Przy imporcie wróciłyby wszystkie usunięte, więc od etapu 6 import nie rusza rolek, które serwis zna.
 - Typ materiału jest kodem ze słownika w bazie, a nie enumem. Nowy typ nie wymaga zmiany w kodzie ani w kontrakcie. Etap 3 poszedł dalej i usunął także słownik.
 - Zostajemy przy tokenie Bearer: jest jeden użytkownik, więc OAuth2 wymagałby serwera tożsamości bez żadnej korzyści. Token zna tylko konsola i rozszerzenie. Przeglądarka w etapie 5 dostanie sesję w ciasteczku `HttpOnly`.
 
@@ -348,3 +346,14 @@ Wariant AWS, Kafka, wielu użytkowników oraz przekazywanie przepisów do `kitch
 - pnpm 12 odrzuca paczki młodsze niż doba, dlatego `@hookform/resolvers` stoi na 7.0.37, a nie na wydanej tego dnia 7.1.0.
 - Na porcie 8090 słucha na tym komputerze inny program, więc widok stoi na 8093.
 - Do sprawdzenia na telefonie: cały widok na prawdziwym urządzeniu, a na iPhonie także film. Silnik Safari na Windowsie odtwarza filmy bez ciasteczka sesji, więc tego jednego tu nie potwierdziłem.
+
+## Wyniki etapu 6 (31.12.2026)
+
+- Prawdziwy eksport ma 385 MB i ponad 1800 rolek w kilkudziesięciu kolekcjach, a plan zakładał 300. Potrzebne są z niego dwa pliki, razem 15 MB.
+- Dlatego ZIP czyta przeglądarka, a nie serwis. Kolekcje widać po około sekundzie, w Edge i w silniku Safari, a rozmowy i filmy z eksportu nie opuszczają urządzenia. Parser w Javie i limity rozmiaru archiwum przestały być potrzebne.
+- Etykiety pól są w języku konta, a tekst jest zapisany po jednym znaku na bajt UTF-8. Pewna jest tylko budowa: `href` ma wyłącznie link do posta.
+- Zwykły post to nie zawsze zdjęcie: z ośmiu sprawdzonych film miały trzy. Import i tak je pomija, bo pozostałe skończyłyby w FAILED i zajęły dzienny limit. Pojedynczy post da się dodać linkiem.
+- Przy 15 rolkach na dobę cały eksport zająłby cztery miesiące. Ekran mówi to przed importem, więc można zacząć od wybranych kolekcji. Na płatnym kluczu rolka kosztuje ok. 0,035 $ w Helium i 0,007 $ we Flash-Lite, a limit podnosi się w `.env`.
+- Próba z prawdziwym pobieraniem i limitem ustawionym na 2: dwie rolki z importu się pobrały, trzecia czekała, a link ze strony ją wyprzedził.
+- Bot nie wysyła osobnej wiadomości o imporcie. Liczby pokazuje ekran, na którym się go robi, a długość kolejki podaje `/status`.
+- Generator typów `openapi-typescript` nie dostaje już poprawek. Działa i służy tylko do budowania, ale trzeba wybrać następcę.

@@ -187,8 +187,8 @@ catalogs:
       specifier: 10.0.1
       version: 10.0.1
     '@hookform/resolvers':
-      specifier: 7.0.37
-      version: 7.0.37
+      specifier: 7.1.1
+      version: 7.1.1
     '@playwright/test':
       specifier: 1.66.1
       version: 1.66.1
@@ -231,6 +231,9 @@ catalogs:
     eslint-plugin-react-hooks:
       specifier: 7.1.1
       version: 7.1.1
+    fflate:
+      specifier: 0.8.4
+      version: 0.8.4
     jsdom:
       specifier: 31.3.0
       version: 31.3.0
@@ -258,6 +261,9 @@ catalogs:
     typescript-eslint:
       specifier: 8.79.0
       version: 8.79.0
+    unzipit:
+      specifier: 2.1.1
+      version: 2.1.1
     vite:
       specifier: 8.4.6
       version: 8.4.6
@@ -311,7 +317,7 @@ importers:
     dependencies:
       '@hookform/resolvers':
         specifier: 'catalog:'
-        version: 7.0.37(react-hook-form@7.94.0(@types/react@19.3.4)(react@19.3.1))(zod@4.6.7)
+        version: 7.1.1(react-hook-form@7.94.0(@types/react@19.3.4)(react@19.3.1))(zod@4.6.7)
       '@reels/api-client':
         specifier: workspace:*
         version: link:../../libs/ts/api-client
@@ -327,6 +333,9 @@ importers:
       react-hook-form:
         specifier: 'catalog:'
         version: 7.94.0(@types/react@19.3.4)(react@19.3.1)
+      unzipit:
+        specifier: 'catalog:'
+        version: 2.1.1
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -352,6 +361,9 @@ importers:
       '@vitejs/plugin-react':
         specifier: 'catalog:'
         version: 6.4.0(vite@8.4.6(@types/node@26.6.12))
+      fflate:
+        specifier: 'catalog:'
+        version: 0.8.4
       jsdom:
         specifier: 'catalog:'
         version: 31.3.0
@@ -376,6 +388,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
+      fflate:
+        specifier: 'catalog:'
+        version: 0.8.4
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -528,8 +543,8 @@ packages:
       '@noble/hashes':
         optional: true
 
-  '@hookform/resolvers@7.0.37':
-    resolution: {integrity: sha512-VyFiY4uLCHhAfnBITCWR8TyqpMW64XCdQtKCupKw5EuqtGxd8juB+x6Z64krQLiFp/kJKej6zDQBTABCE4Ah/A==}
+  '@hookform/resolvers@7.1.1':
+    resolution: {integrity: sha512-87im8Z4jhHDbqQcCfaoNpukr0lYGZRxpNdjgN64Q/yZ0Gp1pVXX5FqMzziHA7rAVwYSyDKIgK64OTbQbdfGRiQ==}
     peerDependencies:
       '@standard-schema/spec': ^1.0.0
       '@vinejs/vine': ^2.0.0 || ^3.0.0 || ^4.0.0
@@ -547,7 +562,7 @@ packages:
       io-ts: ^2.0.0
       joi: ^17.0.0 || ^18.0.0
       nope-validator: '>=0.12.0'
-      react-hook-form: ^7.55.0
+      react-hook-form: ^7.55.0 || ^8.0.0-0
       superstruct: '>=0.12.0'
       typanion: ^3.3.2
       typebox: ^1.0.0
@@ -1590,6 +1605,9 @@ packages:
       picomatch:
         optional: true
 
+  fflate@0.8.4:
+    resolution: {integrity: sha512-31zLjOeUJqsPvFbeH42HtJbWsD1yuoqmx8qkBr34rC7FbWbN8R8wdFydoXLcT2zM+LjOdXZxUQ6e7lcub5vuoQ==}
+
   file-entry-cache@11.1.7:
     resolution: {integrity: sha512-aSZGs82wJcgA4Glc/SYnd93U8Odp/p2NhksStVjstLTS4aqKShQ2MKP13iE+yVibPCAhr/kePUSceis7dcSs3A==}
 
@@ -1940,6 +1958,7 @@ packages:
 
   openapi-typescript@7.13.0:
     resolution: {integrity: sha512-EFP392gcqXS7ntPvbhBzbF8TyBA+baIYEm791Hy5YkjDYKTnk/Tn5OQeKm5BIZvJihpp8Zzr4hzx0Irde1LNGQ==}
+    deprecated: openapi-typescript is in maintenance mode, and will not be getting any new updates or security fixes. please move to an alternative package.
     hasBin: true
     peerDependencies:
       typescript: '6'
@@ -2229,6 +2248,10 @@ packages:
 
   until-async@3.0.3:
     resolution: {integrity: sha512-Ix78tBf1shsd8V8zc+msjiUk8Yf6upBuqR9iTgcWTyNFkTPy7hMonnsG/W6jhu53vrNTB0VZHxSNayRHrF+Auw==}
+
+  unzipit@2.1.1:
+    resolution: {integrity: sha512-GNIM737c1VV8Z5VD2gSs3SERnqe7KS+dHAmqN9GzdXHB3k4NfXcgNv0+z0br7gJZdhJvv8+MCxBwLvRy7fOhyg==}
+    engines: {node: '>=18'}
 
   update-browserslist-db@1.4.1:
     resolution: {integrity: sha512-6wmRjs6dnDMdO/Lez70VsBVHFnnKnhH2klppmVds65i3Pf4U93jaxLp789FgG0lJcAdED7bvxPSK5HFDvbMlzQ==}
@@ -2576,7 +2599,7 @@ snapshots:
 
   '@exodus/bytes@1.16.0': {}
 
-  '@hookform/resolvers@7.0.37(react-hook-form@7.94.0(@types/react@19.3.4)(react@19.3.1))(zod@4.6.7)':
+  '@hookform/resolvers@7.1.1(react-hook-form@7.94.0(@types/react@19.3.4)(react@19.3.1))(zod@4.6.7)':
     dependencies:
       '@standard-schema/utils': 0.3.0
       react-hook-form: 7.94.0(@types/react@19.3.4)(react@19.3.1)
@@ -3398,6 +3421,8 @@ snapshots:
     optionalDependencies:
       picomatch: 4.0.7
 
+  fflate@0.8.4: {}
+
   file-entry-cache@11.1.7:
     dependencies:
       flat-cache: 6.1.25
@@ -4002,6 +4027,8 @@ snapshots:
       '@unrs/resolver-binding-win32-x64-msvc': 1.13.0
 
   until-async@3.0.3: {}
+
+  unzipit@2.1.1: {}
 
   update-browserslist-db@1.4.1(browserslist@4.30.0):
     dependencies:

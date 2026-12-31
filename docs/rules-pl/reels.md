@@ -109,6 +109,18 @@ kieruj go na zwykły projekt, bo tam leżą prawdziwe notatki.
 - Treść i zapytanie przechodzą przez `plain_text`. Podmiana tej funkcji nie przelicza
   istniejących wierszy, więc ta sama migracja musi dodać kolumnę od nowa.
 
+## Import
+
+- Eksport z Instagrama czyta przeglądarka i wysyła do `POST /imports` tylko wybrane linki.
+  Archiwum waży setki megabajtów i są w nim prywatne rozmowy, więc nie opuszcza urządzenia.
+- Etykiety w eksporcie są w języku konta, więc czytnik kieruje się budową: `href` ma tylko link
+  do posta, a kolekcja zaczyna się od swojej nazwy. Tekst to UTF-8 zapisany po jednym znaku na
+  bajt.
+- Import dodaje tylko rolki, których serwis nie zna. Pozostałych nie rusza, także nieudanych,
+  bo inaczej każdy import przywracałby wszystkie usunięte.
+- `daily-import-limit` działa przy pobieraniu, a przez nie obejmuje też analizę. Nowe linki
+  korzystają z tej samej puli Gemini, więc trzymaj limit poniżej niej.
+
 ## Uruchamianie yt-dlp
 
 - Składaj komendę jako listę argumentów. Nigdy przez powłokę.

@@ -71,8 +71,9 @@ reels:
     # nad którą ktoś jeszcze pracuje
     stuck-after: 10m
     release-interval: 1m
-    # 300 zaległych rolek przejdzie w około tydzień, a Instagram nie zobaczy zrywu
-    daily-import-limit: 50
+    # tyle zaległych rolek pobiera się i analizuje przez dobę; darmowy klucz Gemini robi około
+    # 20 analiz dziennie, więc reszta zostaje dla nowych linków
+    daily-import-limit: ${REELS_DAILY_IMPORT_LIMIT:15}
   scheduling:
     # false zostawia rolki w kolejce i nie łączy się z Instagramem, Gemini ani Telegramem
     enabled: ${REELS_SCHEDULING_ENABLED:true}

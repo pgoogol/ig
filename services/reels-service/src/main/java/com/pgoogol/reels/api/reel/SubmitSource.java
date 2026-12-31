@@ -2,7 +2,7 @@ package com.pgoogol.reels.api.reel;
 
 import com.pgoogol.reels.domain.model.ReelSource;
 
-/** Źródła, które wolno podać w REST. Bot i import mają własne wejścia. */
+/** Źródła, które wolno podać przy linku. Bot i import mają własne wejścia. */
 public enum SubmitSource {
 
     CHROME_EXT(ReelSource.CHROME_EXT),

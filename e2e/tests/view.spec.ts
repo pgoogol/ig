@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { strToU8, zipSync } from 'fflate'
 
 async function logIn(page: Page) {
   await page.goto('/')
@@ -86,6 +87,39 @@ test('nieudaną rolkę da się ponowić, a nową dodać', async ({ page }) => {
   await page.getByLabel('Linki z Instagrama').fill('https://www.instagram.com/reel/NOWA0000001/')
   await page.getByRole('button', { name: 'Dodaj' }).click()
   await expect(page.getByRole('link', { name: 'NOWA0000001' })).toBeVisible()
+})
+
+/** Zmyślony eksport z jedną rolką w kolekcji „Remont". */
+function anExport(code: string): Buffer {
+  const url = `https://www.instagram.com/reel/${code}/`
+  const post = [{ label: 'Adres URL', value: url, href: url }]
+  const name = { label: 'Nazwa', value: 'Remont' }
+  const lists = {
+    'saved_posts.json': [{ label_values: post }],
+    'saved_collections.json': [{ label_values: [name, { dict: [{ dict: post }] }] }],
+  }
+  const files = Object.entries(lists).map(([file, list]) => [
+    `your_instagram_activity/saved/${file}`,
+    strToU8(JSON.stringify(list)),
+  ])
+  return Buffer.from(zipSync(Object.fromEntries(files)))
+}
+
+test('z eksportu Instagrama wchodzą rolki z wybranej kolekcji', async ({ page }, testInfo) => {
+  const code = `IMPORT-${testInfo.project.name}`
+  const archive = { name: 'instagram.zip', mimeType: 'application/zip', buffer: anExport(code) }
+  await logIn(page)
+  await page.getByRole('link', { name: 'Dodaj' }).click()
+
+  await page.getByLabel('Eksport z Instagrama, plik ZIP').setInputFiles(archive)
+  await page.getByRole('checkbox', { name: 'Remont' }).check()
+  await page.getByRole('button', { name: 'Importuj' }).click()
+  await expect(page.getByText('Dodane: 1. Były już wcześniej: 0.')).toBeVisible()
+
+  await page.getByRole('link', { name: 'Zobacz kolejkę' }).click()
+  await expect(page.getByRole('link', { name: code })).toBeVisible()
+  await page.goto('/#/reels?collection=Remont&status=ALL')
+  await expect(page.getByRole('link', { name: code })).toBeVisible()
 })
 
 test('żaden ekran nie wychodzi poza szerokość okna', async ({ page }) => {

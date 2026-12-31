@@ -4,12 +4,12 @@ import com.pgoogol.reels.reel.QueueStatus;
 import java.util.List;
 
 public record QueueResponse(long toDownload, long toAnalyze, long downloadedLastDay,
-                            List<PauseResponse> pauses) {
+                            int dailyImportLimit, List<PauseResponse> pauses) {
 
     public static QueueResponse of(QueueStatus status) {
 
         List<PauseResponse> pauses = status.pauses().stream().map(PauseResponse::of).toList();
         return new QueueResponse(status.toDownload(), status.toAnalyze(),
-            status.downloadedLastDay(), pauses);
+            status.downloadedLastDay(), status.dailyImportLimit(), pauses);
     }
 }

@@ -100,7 +100,7 @@ class BotRepliesTest {
         // given
         WorkerPause pause = new WorkerPause(WorkerStep.ANALYSIS, Instant.now(),
             "Wyczerpany dzienny limit Gemini");
-        when(reelQueue.getStatus()).thenReturn(new QueueStatus(3, 1, 7, List.of(pause)));
+        when(reelQueue.getStatus()).thenReturn(new QueueStatus(3, 1, 7, 15, List.of(pause)));
 
         // when
         String reply = replies.replyTo("/status", CHAT);

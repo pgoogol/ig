@@ -48,7 +48,7 @@ public class ReelQueue {
         return next;
     }
 
-    /** Limit chroni łącze przed blokadą, więc analizy już pobranych rolek nie dotyczy. */
+    /** Rolka to jedno pobranie i jedna analiza, więc limit wystarczy sprawdzić na początku. */
     private boolean isBacklogAllowed(WorkerStep step, Instant now) {
 
         boolean usesInstagram = Objects.equals(step, WorkerStep.DOWNLOAD);
@@ -107,7 +107,8 @@ public class ReelQueue {
         long toAnalyze = countReels(WorkerStep.ANALYSIS);
         long downloadedLastDay = reelRepository.countByDownloadedAtAfter(dayAgo);
         List<WorkerPause> pauses = workerPauseRepository.findByPausedUntilAfter(now);
-        return new QueueStatus(toDownload, toAnalyze, downloadedLastDay, pauses);
+        return new QueueStatus(toDownload, toAnalyze, downloadedLastDay,
+            properties.dailyImportLimit(), pauses);
     }
 
     /** Razem z rolką, nad którą krok właśnie pracuje. */
