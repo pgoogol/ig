@@ -2,6 +2,7 @@ packages:
   - apps/*
   - libs/ts/*
   - e2e
+  - extension
 
 # Wersje mają jedno miejsce, tak jak w root pom.xml. Pakiety piszą "catalog:".
 catalog:
@@ -17,6 +18,7 @@ catalog:
   '@types/react': 19.3.4
   '@types/react-dom': 19.3.0
   '@vitejs/plugin-react': 6.4.0
+  chrome-types: 0.1.472
   eslint: 10.17.0
   eslint-import-resolver-typescript: 4.4.6
   eslint-plugin-boundaries: 7.4.5

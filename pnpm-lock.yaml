@@ -219,6 +219,9 @@ catalogs:
     '@vitejs/plugin-react':
       specifier: 6.4.0
       version: 6.4.0
+    chrome-types:
+      specifier: 0.1.472
+      version: 0.1.472
     eslint:
       specifier: 10.17.0
       version: 10.17.0
@@ -394,6 +397,31 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
+
+  extension:
+    dependencies:
+      '@reels/api-client':
+        specifier: workspace:*
+        version: link:../libs/ts/api-client
+    devDependencies:
+      chrome-types:
+        specifier: 'catalog:'
+        version: 0.1.472
+      jsdom:
+        specifier: 'catalog:'
+        version: 31.3.0
+      msw:
+        specifier: 'catalog:'
+        version: 3.0.13(@types/node@26.6.12)(supports-color@10.2.2)(typescript@7.1.2)(vite@8.4.6(@types/node@26.6.12))
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
+      vite:
+        specifier: 'catalog:'
+        version: 8.4.6(@types/node@26.6.12)
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@26.6.12)(jsdom@31.3.0)(msw@3.0.13(@types/node@26.6.12)(supports-color@10.2.2)(typescript@7.1.2)(vite@8.4.6(@types/node@26.6.12)))(vite@8.4.6(@types/node@26.6.12))
 
   libs/ts/api-client:
     devDependencies:
@@ -1370,6 +1398,9 @@ packages:
 
   character-entities@2.0.2:
     resolution: {integrity: sha512-shx7oQ0Awen/BRIdkjkvz54PnEEI/EjwXDSIZp86/KKdbafHh1Df/RYGBhn4hbe2+uKC9FnT5UCEdyPz3ai9hQ==}
+
+  chrome-types@0.1.472:
+    resolution: {integrity: sha512-lXhIIFnOSx/9DcVE2LIu0O95ooO+rKF20KKCUzsobicgdGrpdlNYs23xDjwe+5/DAO+21yWyvQUKygZIoxNSxA==}
 
   cli-width@4.1.0:
     resolution: {integrity: sha512-ouuZd4/dm2Sw5Gmqy6bGyNNNe1qt9RpmxveLSO7KcgsTnU7RXfsw+/bukWGo1abgBiMAic068rclZsO4IWmmxQ==}
@@ -3194,6 +3225,8 @@ snapshots:
   change-case@5.4.4: {}
 
   character-entities@2.0.2: {}
+
+  chrome-types@0.1.472: {}
 
   cli-width@4.1.0: {}
 

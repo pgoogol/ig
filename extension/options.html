@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Rolki: opcje</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font:
+          1rem/1.5 system-ui,
+          sans-serif;
+      }
+
+      body {
+        max-width: 26rem;
+        margin: 3rem auto;
+        padding: 0 1rem;
+        /* na stronach rozszerzeń przeglądarka sama zmniejsza tekst */
+        font-size: 1rem;
+      }
+
+      form,
+      label {
+        display: grid;
+        gap: 0.5rem;
+      }
+
+      form {
+        gap: 1.25rem;
+      }
+
+      label {
+        font-weight: 600;
+      }
+
+      input,
+      button {
+        min-height: 2.75rem;
+        padding: 0 0.75rem;
+        border: 1px solid light-dark(#d5dcd8, #353d39);
+        border-radius: 10px;
+        font: inherit;
+      }
+
+      button {
+        border: 0;
+        background: #0b6b55;
+        color: #fff;
+        cursor: pointer;
+      }
+
+      small {
+        color: light-dark(#59625e, #a1aca7);
+        font-weight: 400;
+      }
+    </style>
+  </head>
+  <body>
+    <form>
+      <h1>Rolki</h1>
+      <label>
+        Adres serwera
+        <input name="address" type="url" required placeholder="http://localhost:8093" />
+        <small>Ten sam, pod którym oglądasz notatki.</small>
+      </label>
+      <label>
+        Token rozszerzenia
+        <input name="token" type="password" required minlength="32" autocomplete="off" />
+        <small>REELS_EXTENSION_TOKEN z pliku .env.</small>
+      </label>
+      <button type="submit">Połącz</button>
+      <output role="status"></output>
+    </form>
+    <script type="module" src="/src/options.ts"></script>
+  </body>
+</html>
