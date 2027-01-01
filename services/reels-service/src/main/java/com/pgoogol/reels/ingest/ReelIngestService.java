@@ -30,38 +30,24 @@ public class ReelIngestService {
     private final VideoLibrary videoLibrary;
     private final Clock clock;
 
+    /** Odpowiedź zależy tylko od tego, w jakim stanie rolka jest teraz. */
     @Transactional
     public SubmitResult submit(Shortcode shortcode, ReelSource source,
                                @Nullable String collection, @Nullable Long chatId) {
 
         Instant now = clock.instant();
         UUID id = UUID.randomUUID();
-        int inserted = reelRepository.insertIfAbsent(id, shortcode.value(), shortcode.url(),
-            source.name(), collection, chatId, now);
-        if (inserted > 0) {
-
-            return queued(shortcode);
-        }
+        reelRepository.insertIfAbsent(id, shortcode.value(), shortcode.url(), source.name(),
+            collection, chatId, now);
         Reel reel = reelRepository.lockByShortcode(shortcode.value()).orElseThrow();
-        return switch (reel.getStatus()) {
+        boolean failed = Objects.equals(reel.getStatus(), ReelStatus.FAILED);
+        if (failed) {
 
-            case ANALYZED -> {
-
-                reel.join(source, collection, chatId, now);
-                yield new SubmitResult.AlreadyAnalyzed();
-            }
-            case FAILED -> {
-
-                WorkerStep step = firstStep(reel);
-                reel.requeue(step, source, collection, chatId, now);
-                yield joined(reel, shortcode, true);
-            }
-            case NEW, DOWNLOADING, DOWNLOADED, ANALYZING -> {
-
-                boolean moved = reel.join(source, collection, chatId, now);
-                yield joined(reel, shortcode, moved);
-            }
-        };
+            WorkerStep step = firstStep(reel);
+            reel.startOver(step, now);
+        }
+        reel.join(collection, chatId, now);
+        return describe(reel, now);
     }
 
     /** Filmu, który już mamy, nie pobieramy drugi raz. Mógł też zniknąć z Instagrama. */
@@ -77,28 +63,17 @@ public class ReelIngestService {
         return WorkerStep.DOWNLOAD;
     }
 
-    private SubmitResult joined(Reel reel, Shortcode shortcode, boolean moved) {
+    private SubmitResult describe(Reel reel, Instant now) {
 
-        boolean waitsForDownload = Objects.equals(reel.getStatus(), ReelStatus.NEW);
-        boolean hasNewPlace = moved && waitsForDownload;
-        if (hasNewPlace) {
+        return switch (reel.getStatus()) {
 
-            return flushAndQueue(shortcode);
-        }
-        return new SubmitResult.InProgress();
-    }
+            case NEW -> {
 
-    /** Pozycję liczy natywne zapytanie, które nie widzi zmian czekających w Hibernate. */
-    private SubmitResult flushAndQueue(Shortcode shortcode) {
-
-        reelRepository.flush();
-        return queued(shortcode);
-    }
-
-    private SubmitResult queued(Shortcode shortcode) {
-
-        Instant now = clock.instant();
-        long position = reelRepository.positionInQueue(shortcode.value(), now);
-        return new SubmitResult.Queued(position);
+                long position = reelRepository.positionInQueue(reel.getShortcode(), now);
+                yield new SubmitResult.Queued(position);
+            }
+            case ANALYZED -> new SubmitResult.AlreadyAnalyzed();
+            default -> new SubmitResult.InProgress();
+        };
     }
 }

@@ -2,6 +2,7 @@ package com.pgoogol.reels.download;
 
 import static com.pgoogol.reels.reel.ReelRow.reel;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -25,6 +26,7 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /** Cała droga rolki przez pobieranie. Instagrama udaje mock portu z {@link IntegrationTest}. */
@@ -131,13 +133,15 @@ class DownloadWorkerTest {
             Optional.empty(), Optional.of("opis \u0000"), Duration.ofSeconds(30)));
 
         // when
+        assertThatThrownBy(() -> downloadWorker.downloadNext())
+            .isInstanceOf(DataIntegrityViolationException.class);
         downloadWorker.downloadNext();
 
         // then
         Reel reel = reelRepository.findByShortcode("some-reel").orElseThrow();
         assertThat(reel.getStatus()).isEqualTo(ReelStatus.NEW);
         assertThat(reel.getAttempts()).isEqualTo(1);
-        assertThat(reel.getLastError()).isEqualTo("Baza nie przyjęła opisu rolki");
+        verify(videoDownloader).download(any());
     }
 
     @Test

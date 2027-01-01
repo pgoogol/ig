@@ -2,6 +2,7 @@ package com.pgoogol.reels.analysis;
 
 import static com.pgoogol.reels.reel.ReelRow.reel;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -24,6 +25,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /** Cała droga rolki przez analizę. Gemini udaje mock portu z {@link IntegrationTest}. */
@@ -126,13 +128,15 @@ class AnalysisWorkerTest {
         when(contentAnalyzer.analyze(any())).thenReturn(new Analyzed(broken, "gemini-test", "v1"));
 
         // when
+        assertThatThrownBy(() -> analysisWorker.analyzeNext())
+            .isInstanceOf(DataIntegrityViolationException.class);
         analysisWorker.analyzeNext();
 
         // then
         Reel reel = reelRepository.findByShortcode("some-reel").orElseThrow();
         assertThat(reel.getStatus()).isEqualTo(ReelStatus.DOWNLOADED);
         assertThat(reel.getAttempts()).isEqualTo(1);
-        assertThat(reel.getLastError()).isEqualTo("Baza nie przyjęła notatki");
+        verify(contentAnalyzer).analyze(any());
     }
 
     private ReelStatus statusOf(String shortcode) {

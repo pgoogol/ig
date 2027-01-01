@@ -70,8 +70,7 @@ class DownloadOutcomeServiceTest {
             () -> assertThat(stored.getCaption()).isEqualTo("Wilki 🐺"),
             () -> assertThat(stored.getDurationSeconds()).isEqualTo(41),
             () -> assertThat(stored.getDownloadedAt()).isNotNull(),
-            () -> assertThat(stored.getAttempts()).isZero(),
-            () -> assertThat(stored.getClaimedAt()).isNull());
+            () -> assertThat(stored.getAttempts()).isZero());
     }
 
     @Test

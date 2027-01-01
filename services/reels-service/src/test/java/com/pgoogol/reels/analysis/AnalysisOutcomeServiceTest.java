@@ -66,7 +66,6 @@ class AnalysisOutcomeServiceTest {
         assertAll(
             () -> assertThat(stored.getStatus()).isEqualTo(ReelStatus.ANALYZED),
             () -> assertThat(stored.getAttempts()).isZero(),
-            () -> assertThat(stored.getClaimedAt()).isNull(),
             () -> assertThat(analysis.getResult()).isEqualTo(note.result()),
             () -> assertThat(analysis.getContentType()).isEqualTo("Trening"),
             () -> assertThat(analysis.getModel()).isEqualTo("gemini-test"),

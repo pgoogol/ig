@@ -8,12 +8,10 @@ import com.pgoogol.reels.domain.download.DownloadResult.Unavailable;
 import com.pgoogol.reels.domain.ingest.Shortcode;
 import com.pgoogol.reels.domain.model.ReelStatus;
 import com.pgoogol.reels.domain.model.WorkerStep;
-import com.pgoogol.reels.domain.retry.RetryPolicy;
 import com.pgoogol.reels.reel.Reel;
 import com.pgoogol.reels.reel.ReelQueue;
 import com.pgoogol.reels.reel.ReelRepository;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -26,9 +24,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class DownloadOutcomeService {
-
-    private static final RetryPolicy RETRIES =
-        RetryPolicy.of(Duration.ofMinutes(5), Duration.ofHours(1), Duration.ofDays(1));
 
     private static final int REELS_MEANING_BLOCK = 3;
 
@@ -62,7 +57,7 @@ public class DownloadOutcomeService {
 
     private void retryLater(Reel reel, String reason) {
 
-        reelQueue.retryLater(reel, WorkerStep.DOWNLOAD, RETRIES, reason);
+        reelQueue.retryLater(reel, WorkerStep.DOWNLOAD, reason);
         if (looksBlocked()) {
 
             reelQueue.pause(WorkerStep.DOWNLOAD, reason);

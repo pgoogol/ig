@@ -7,8 +7,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
  * @param directory   biblioteka filmów
- * @param timeout     limit na jedno uruchomienie yt-dlp; musi być krótszy niż
- *                    {@code reels.queue.stuck-after}
+ * @param timeout     limit na jedno uruchomienie yt-dlp
  * @param proxy       pusty oznacza połączenie wprost
  * @param cookiesFile pusty oznacza pobieranie bez logowania
  */

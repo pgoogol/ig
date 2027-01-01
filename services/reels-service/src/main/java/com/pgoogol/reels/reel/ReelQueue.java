@@ -1,6 +1,5 @@
 package com.pgoogol.reels.reel;
 
-import com.pgoogol.reels.domain.model.ReelSource;
 import com.pgoogol.reels.domain.model.ReelStatus;
 import com.pgoogol.reels.domain.model.WorkerStep;
 import com.pgoogol.reels.domain.retry.RetryPolicy;
@@ -31,10 +30,12 @@ public class ReelQueue {
     private final QueueProperties properties;
     private final Clock clock;
 
-    /** Dwa wywołania naraz nie dostaną tej samej rolki. */
+    /** Krok ma jednego workera, więc rolka, która nadal jest w toku, została przerwana. */
     @Transactional
     public Optional<Reel> claimNext(WorkerStep step) {
 
+        List<Reel> interrupted = reelRepository.findByStatus(step.working());
+        interrupted.forEach(reel -> retryInterrupted(reel, step));
         Instant now = clock.instant();
         boolean paused = workerPauseRepository.existsByWorkerAndPausedUntilAfter(step, now);
         if (paused) {
@@ -48,6 +49,13 @@ public class ReelQueue {
         return next;
     }
 
+    /** Restart, awaria bazy albo wynik, którego baza nie przyjęła: wszystko to nieudana próba. */
+    private void retryInterrupted(Reel reel, WorkerStep step) {
+
+        log.warn("Rolka {}: krok {} został przerwany", reel.getShortcode(), step);
+        retryLater(reel, step, "Praca nad rolką została przerwana");
+    }
+
     /** Rolka to jedno pobranie i jedna analiza, więc limit wystarczy sprawdzić na początku. */
     private boolean isBacklogAllowed(WorkerStep step, Instant now) {
 
@@ -57,17 +65,17 @@ public class ReelQueue {
             return true;
         }
         Instant dayAgo = now.minus(Duration.ofDays(1));
-        long started = reelRepository.countBySourceAndDownloadStartedAtAfter(
-            ReelSource.META_EXPORT, dayAgo);
+        long started = reelRepository.countByBacklogTrueAndDownloadStartedAtAfter(dayAgo);
         return started < properties.dailyImportLimit();
     }
 
     /** Nieudana próba. Po ostatniej rolka zostaje w FAILED. */
     @Transactional
-    public void retryLater(Reel reel, WorkerStep step, RetryPolicy retries, String reason) {
+    public void retryLater(Reel reel, WorkerStep step, String reason) {
 
         Instant now = clock.instant();
         int failedAttempts = reel.getAttempts() + 1;
+        RetryPolicy retries = step.retries();
         Optional<Duration> delay = retries.delayAfter(failedAttempts);
         if (delay.isEmpty()) {
 
@@ -116,20 +124,5 @@ public class ReelQueue {
 
         List<ReelStatus> statuses = List.of(step.waiting(), step.working());
         return reelRepository.countByStatusIn(statuses);
-    }
-
-    /**
-     * Oddaje rolki porzucone w trakcie kroku, np. po restarcie. Liczba prób się nie
-     * zmienia, bo to nie rolka zawiniła.
-     *
-     * @return ile rolek wróciło do kolejki
-     */
-    @Transactional
-    public int releaseStuck(WorkerStep step) {
-
-        Instant now = clock.instant();
-        Instant claimedBefore = now.minus(properties.stuckAfter());
-        return reelRepository.releaseClaimedBefore(step.working(), step.waiting(), claimedBefore,
-            now);
     }
 }

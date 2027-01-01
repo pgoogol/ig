@@ -61,8 +61,8 @@ class ReelApiTest {
             .andExpect(jsonPath("$.items[0].outcome").value("QUEUED"))
             .andExpect(jsonPath("$.items[0].position").value(1));
         mockMvc.perform(authorized(withJson(post(REELS), body)))
-            .andExpect(jsonPath("$.queued").value(0))
-            .andExpect(jsonPath("$.items[0].outcome").value("IN_PROGRESS"));
+            .andExpect(jsonPath("$.items[0].outcome").value("QUEUED"))
+            .andExpect(jsonPath("$.items[0].position").value(1));
         mockMvc.perform(authorized(get(REELS)))
             .andExpect(jsonPath("$.totalElements").value(1))
             .andExpect(jsonPath("$.content[0].status").value("NEW"))

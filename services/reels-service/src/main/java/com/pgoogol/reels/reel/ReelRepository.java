@@ -18,19 +18,25 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface ReelRepository extends JpaRepository<Reel, UUID> {
 
-    /** @return 1 dla nowej rolki, 0, gdy taki shortcode już jest w tabeli */
+    /**
+     * Rolka z importu jest od razu zaległa.
+     *
+     * @return 1 dla nowej rolki, 0, gdy taki shortcode już jest w tabeli
+     */
     @Modifying
     @Query(nativeQuery = true, value = """
-        insert into reel (id, shortcode, url, source, collection, status, chat_id,
+        insert into reel (id, shortcode, url, source, backlog, collection, status, chat_id,
                           created_at, updated_at)
-        values (:id, :shortcode, :url, :source, :collection, 'NEW', cast(:chatId as bigint),
-                :now, :now)
+        values (:id, :shortcode, :url, :source, :source = 'META_EXPORT', :collection, 'NEW',
+                cast(:chatId as bigint), :now, :now)
         on conflict (shortcode) do nothing
         """)
     int insertIfAbsent(UUID id, String shortcode, String url, String source,
                        @Nullable String collection, @Nullable Long chatId, Instant now);
 
     Optional<Reel> findByShortcode(String shortcode);
+
+    List<Reel> findByStatus(ReelStatus status);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from Reel r where r.shortcode = :shortcode")
@@ -45,14 +51,14 @@ public interface ReelRepository extends JpaRepository<Reel, UUID> {
     @Query(nativeQuery = true, value = """
         select * from reel
         where status = :status and (next_attempt_at is null or next_attempt_at <= :now)
-          and (:withBacklog or source <> 'META_EXPORT')
-        order by (source = 'META_EXPORT'), created_at, id
+          and (:withBacklog or not backlog)
+        order by backlog, created_at, id
         limit 1
         for update skip locked
         """)
     Optional<Reel> lockNextWaiting(String status, boolean withBacklog, Instant now);
 
-    long countBySourceAndDownloadStartedAtAfter(ReelSource source, Instant since);
+    long countByBacklogTrueAndDownloadStartedAtAfter(Instant since);
 
     long countByDownloadedAtAfter(Instant since);
 
@@ -111,19 +117,10 @@ public interface ReelRepository extends JpaRepository<Reel, UUID> {
         where mine.shortcode = :shortcode
           and ahead.status = 'NEW'
           and (ahead.next_attempt_at is null or ahead.next_attempt_at <= :now)
-          and (ahead.source = 'META_EXPORT', ahead.created_at, ahead.id)
-              <= (mine.source = 'META_EXPORT', mine.created_at, mine.id)
+          and (ahead.backlog, ahead.created_at, ahead.id)
+              <= (mine.backlog, mine.created_at, mine.id)
         """)
     long positionInQueue(String shortcode, Instant now);
-
-    @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("""
-        update versioned Reel r
-        set r.status = :waiting, r.claimedAt = null, r.updatedAt = :now
-        where r.status = :working and r.claimedAt < :claimedBefore
-        """)
-    int releaseClaimedBefore(ReelStatus working, ReelStatus waiting, Instant claimedBefore,
-                             Instant now);
 
     @Query("""
         select distinct r.analysis.contentType from Reel r

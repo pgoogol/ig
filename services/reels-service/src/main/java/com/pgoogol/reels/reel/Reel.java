@@ -42,8 +42,12 @@ public class Reel {
     private String url;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(nullable = false, updatable = false)
     private ReelSource source;
+
+    /** Nikt na nią nie czeka, więc ustępuje miejsca pozostałym. */
+    @Column(nullable = false)
+    private boolean backlog;
 
     private String collection;
 
@@ -56,9 +60,6 @@ public class Reel {
 
     @Column(name = "next_attempt_at")
     private Instant nextAttemptAt;
-
-    @Column(name = "claimed_at")
-    private Instant claimedAt;
 
     @Column(name = "last_error")
     private String lastError;
@@ -105,7 +106,6 @@ public class Reel {
                 .formatted(shortcode, status, step, step.waiting()));
         }
         status = step.working();
-        claimedAt = now;
         nextAttemptAt = null;
         updatedAt = now;
         boolean downloading = Objects.equals(step, WorkerStep.DOWNLOAD);
@@ -154,45 +154,31 @@ public class Reel {
         moveTo(ReelStatus.FAILED, reason, now);
     }
 
+    /** Nowe próby, począwszy od podanego kroku. */
+    public void startOver(WorkerStep step, Instant now) {
+
+        attempts = 0;
+        moveTo(step.waiting(), null, now);
+    }
+
     /** Wspólne zakończenie kroku, udane i nieudane. */
     private void moveTo(ReelStatus next, @Nullable String error, Instant now) {
 
         status = next;
         lastError = error;
-        claimedAt = null;
+        nextAttemptAt = null;
         updatedAt = now;
     }
 
-    /** Nowe próby, począwszy od podanego kroku. */
-    public void requeue(WorkerStep step, ReelSource newSource, @Nullable String newCollection,
-                        @Nullable Long newChatId, Instant now) {
-
-        source = newSource;
-        chatId = newChatId;
-        if (Objects.nonNull(newCollection)) {
-
-            collection = newCollection;
-        }
-        attempts = 0;
-        nextAttemptAt = null;
-        moveTo(step.waiting(), null, now);
-    }
-
     /**
-     * Dołącza kolejnego nadawcę do rolki, która jest w toku albo ma już notatkę. Zaległa
-     * rolka z importu przejmuje jego pierwszeństwo, a ta, która czeka na następną próbę, dostaje
-     * ją od razu. Czat dostaje wynik, jeśli rolka nie miała dotąd odbiorcy.
-     *
-     * @return czy rolka przesunęła się w kolejce
+     * Ktoś czeka na tę rolkę, więc nie jest już zaległa i nie odkłada próby na później. Czat
+     * dostaje wynik, jeśli rolka nie miała dotąd odbiorcy.
      */
-    public boolean join(ReelSource newSource, @Nullable String newCollection,
-                        @Nullable Long newChatId, Instant now) {
+    public void join(@Nullable String newCollection, @Nullable Long newChatId, Instant now) {
 
-        boolean promoted = source.isBacklog();
-        if (promoted) {
-
-            source = newSource;
-        }
+        backlog = false;
+        nextAttemptAt = null;
+        updatedAt = now;
         if (Objects.isNull(chatId)) {
 
             chatId = newChatId;
@@ -201,10 +187,6 @@ public class Reel {
 
             collection = newCollection;
         }
-        boolean waited = Objects.nonNull(nextAttemptAt);
-        nextAttemptAt = null;
-        updatedAt = now;
-        return promoted || waited;
     }
 
     public String getShortcode() {
@@ -240,11 +222,6 @@ public class Reel {
     public @Nullable Instant getNextAttemptAt() {
 
         return nextAttemptAt;
-    }
-
-    public @Nullable Instant getClaimedAt() {
-
-        return claimedAt;
     }
 
     public @Nullable String getLastError() {
