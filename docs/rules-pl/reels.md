@@ -101,7 +101,9 @@ kieruj go na zwykły projekt, bo tam leżą prawdziwe notatki.
 - Hasło jest jedno, a aplikacja zna tylko jego skrót BCrypt. Skrót zawiera `$`, więc Compose
   czyta `.env` z `format: raw`. Wartości wpisuj tam bez cudzysłowów i bez komentarza w tym
   samym wierszu.
-- Tomcat zapisuje sesje w `/data/sessions` przy zamykaniu, więc restart nikogo nie wylogowuje.
+- Tomcat zapisuje sesje w `/data/sessions` na samym końcu zamykania, więc restart nikogo nie
+  wylogowuje. Wcześniej mijają dwie fazy po `timeout-per-shutdown-phase`, a całość musi zmieścić
+  się w `stop_grace_period` z Compose, bo zabity proces niczego nie zapisze.
 - W domowej sieci widać tylko Caddy. Actuator zostaje za nim.
 
 ## Szukanie
@@ -199,7 +201,10 @@ kieruj go na zwykły projekt, bo tam leżą prawdziwe notatki.
 - `reel.chat_id` to czat, który czeka na wynik. Znika po wysłaniu, a ten sam link wysłany
   drugi raz ustawia go z powrotem.
 - Jedna awaria to jeden alarm. Przerwa odnowiona z tego samego powodu milczy, a awarię
-  kończy pierwszy udany krok.
+  kończy pierwszy udany krok. Powód musi za każdym razem brzmieć tak samo, więc nie ma w nim
+  czasu trwania ani liczników.
+- Gdy następna próba jest dopiero za dobę, czat dowiaduje się o tym raz. Ten sam link wysłany
+  jeszcze raz próbuje od razu, a rolka, której film już jest na dysku, zaczyna od analizy.
 
 ## Workery
 
@@ -213,6 +218,8 @@ kieruj go na zwykły projekt, bo tam leżą prawdziwe notatki.
 - Żadne niepowodzenie nie może trzymać jednej rolki na początku kolejki bez końca. Rolka
   wraca bez straty próby tylko wtedy, gdy przyczyna leży poza nią: sieć, proxy, dysk,
   ustawienia, dzienny limit, przeciążenie usługi.
+- Wynik, którego baza nie przyjmie, to też nieudana próba. Model wstawia czasem do notatki
+  `\u0000`, a PostgreSQL go nie przyjmuje. Bez tej reguły rolka pytałaby Gemini bez końca.
 - Zanim zaczniesz pamiętać listę w aplikacji, zapytaj tabelę. Trzy ostatnie pobrania
   pokazują, czy Instagram nas blokuje, także po restarcie.
 - Wszystkie metody `@Scheduled` korzystają z `taskScheduler`. Jego pula musi być większa

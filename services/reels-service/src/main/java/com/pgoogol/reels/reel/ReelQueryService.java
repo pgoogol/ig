@@ -20,8 +20,6 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class ReelQueryService {
 
-    private static final Sort NEWEST_FIRST = Sort.by(Sort.Direction.DESC, "createdAt", "id");
-
     private final ReelRepository reelRepository;
     private final MarkdownFormatter markdownFormatter;
     private final VideoLibrary videoLibrary;
@@ -29,7 +27,9 @@ public class ReelQueryService {
     @Transactional(readOnly = true)
     public Page<Reel> search(ReelSearch filters, int page, int size) {
 
-        PageRequest pageRequest = PageRequest.of(page, size, NEWEST_FIRST);
+        ReelOrder order = filters.order();
+        Sort sort = order.sort();
+        PageRequest pageRequest = PageRequest.of(page, size, sort);
         return reelRepository.search(filters.words(), filters.type(), filters.collection(),
             filters.statuses(), filters.source(), pageRequest);
     }

@@ -120,6 +120,25 @@ class DownloadWorkerTest {
         verify(videoDownloader).download(any());
     }
 
+    @Test
+    @DisplayName("opis, którego baza nie przyjmie, zużywa próbę, więc rolka nie pobiera się bez końca")
+    void downloadNext_whenDatabaseRefusesCaption_usesAttempt() {
+
+        // given
+        reel("some-reel").insert(jdbcClient);
+        when(videoDownloader.download(any())).thenReturn(new Downloaded("film.mp4",
+            Optional.empty(), Optional.of("opis \u0000"), Duration.ofSeconds(30)));
+
+        // when
+        downloadWorker.downloadNext();
+
+        // then
+        Reel reel = reelRepository.findByShortcode("some-reel").orElseThrow();
+        assertThat(reel.getStatus()).isEqualTo(ReelStatus.NEW);
+        assertThat(reel.getAttempts()).isEqualTo(1);
+        assertThat(reel.getLastError()).isEqualTo("Baza nie przyjęła opisu rolki");
+    }
+
     private void reelsWait(int count) {
 
         IntStream.range(0, count).mapToObj("reel-%d"::formatted)

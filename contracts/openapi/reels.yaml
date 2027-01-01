@@ -69,7 +69,9 @@ paths:
       summary: Dodaje rolki do kolejki
       description: |
         Każdy link dostaje osobny wynik, w tej samej kolejności co w żądaniu.
-        Zły link nie odrzuca pozostałych. Nieudana rolka wysłana jeszcze raz zaczyna od zera.
+        Zły link nie odrzuca pozostałych. Nieudana rolka wysłana jeszcze raz zaczyna od zera, ale
+        filmu, który serwis już ma, nie pobiera drugi raz. Ta, która czeka na następną próbę,
+        dostaje ją od razu.
       requestBody:
         required: true
         content:
@@ -87,7 +89,7 @@ paths:
     get:
       tags: [reels]
       operationId: listReels
-      summary: Lista rolek, od najnowszej
+      summary: Lista rolek
       parameters:
         - name: q
           in: query
@@ -108,6 +110,10 @@ paths:
             type: array
             items: { $ref: '#/components/schemas/ReelStatus' }
         - { name: source, in: query, schema: { $ref: '#/components/schemas/ReelSource' } }
+        - name: order
+          in: query
+          description: Domyślnie od najnowszej
+          schema: { $ref: '#/components/schemas/ReelOrder' }
         - { name: page, in: query, schema: { type: integer, format: int32, minimum: 0, default: 0 } }
         - { name: size, in: query, schema: { type: integer, format: int32, minimum: 1, maximum: 100, default: 20 } }
       responses:
@@ -412,6 +418,13 @@ components:
         `API` to rolki dodane przez REST bez rozszerzenia: z widoku webowego
         albo z konsoli.
       enum: [TELEGRAM, META_EXPORT, CHROME_EXT, API]
+
+    ReelOrder:
+      type: string
+      description: |
+        `NEWEST` zaczyna od najnowszej. `QUEUE` układa rolki tak, jak przechodzą przez kolejkę:
+        od najstarszej, a zaległe z importu na końcu.
+      enum: [NEWEST, QUEUE]
 
     SubmitReelsRequest:
       type: object

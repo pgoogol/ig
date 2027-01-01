@@ -15,6 +15,7 @@ import com.pgoogol.reels.domain.ingest.Shortcode;
 import com.pgoogol.reels.domain.model.WorkerStep;
 import com.pgoogol.reels.domain.notification.Notification;
 import com.pgoogol.reels.domain.notification.Notification.NoteReady;
+import com.pgoogol.reels.domain.notification.Notification.ReelDelayed;
 import com.pgoogol.reels.domain.notification.Notification.ReelFailed;
 import com.pgoogol.reels.domain.notification.Notification.StepPaused;
 import com.pgoogol.reels.domain.render.MarkdownFormatter;
@@ -87,6 +88,20 @@ class TelegramNotificationSenderTest {
             Z tej rolki nie będzie notatki: https://www.instagram.com/reel/DehZj9wggt0/
             Powód: W tym poście nie ma filmu
             Żeby spróbować od nowa, wyślij link jeszcze raz.""");
+    }
+
+    @Test
+    @DisplayName("przełożona próba podaje powód i sposób, żeby nie czekać")
+    void send_whenReelIsDelayed_saysWhenAndWhy() {
+
+        // when
+        sender.send(new ReelDelayed(SHORTCODE, "Instagram nie odesłał rolki"));
+
+        // then
+        verify(telegramClient).sendText("""
+            Tej rolki jeszcze nie mam: https://www.instagram.com/reel/DehZj9wggt0/
+            Powód: Instagram nie odesłał rolki
+            Następna próba za dobę. Żeby nie czekać, wyślij link jeszcze raz.""");
     }
 
     @Test

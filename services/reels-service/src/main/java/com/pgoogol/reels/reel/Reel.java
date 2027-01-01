@@ -163,7 +163,8 @@ public class Reel {
         updatedAt = now;
     }
 
-    public void requeue(ReelSource newSource, @Nullable String newCollection,
+    /** Nowe próby, począwszy od podanego kroku. */
+    public void requeue(WorkerStep step, ReelSource newSource, @Nullable String newCollection,
                         @Nullable Long newChatId, Instant now) {
 
         source = newSource;
@@ -174,15 +175,15 @@ public class Reel {
         }
         attempts = 0;
         nextAttemptAt = null;
-        moveTo(ReelStatus.NEW, null, now);
+        moveTo(step.waiting(), null, now);
     }
 
     /**
      * Dołącza kolejnego nadawcę do rolki, która jest w toku albo ma już notatkę. Zaległa
-     * rolka z importu przejmuje jego pierwszeństwo, a czat dostaje wynik, jeśli rolka nie
-     * miała dotąd odbiorcy.
+     * rolka z importu przejmuje jego pierwszeństwo, a ta, która czeka na następną próbę, dostaje
+     * ją od razu. Czat dostaje wynik, jeśli rolka nie miała dotąd odbiorcy.
      *
-     * @return czy rolka awansowała z zaległych
+     * @return czy rolka przesunęła się w kolejce
      */
     public boolean join(ReelSource newSource, @Nullable String newCollection,
                         @Nullable Long newChatId, Instant now) {
@@ -200,8 +201,10 @@ public class Reel {
 
             collection = newCollection;
         }
+        boolean waited = Objects.nonNull(nextAttemptAt);
+        nextAttemptAt = null;
         updatedAt = now;
-        return promoted;
+        return promoted || waited;
     }
 
     public String getShortcode() {

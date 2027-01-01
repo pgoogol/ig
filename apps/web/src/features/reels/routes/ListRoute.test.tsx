@@ -85,6 +85,26 @@ describe('lista notatek', () => {
     expect(requests[0].searchParams.has('source')).toBe(false)
   })
 
+  it('kolekcje stoją po polsku, a nie po kodach znaków', async () => {
+    const collections = ['Dom', 'Zakupy', 'ananas', 'Ćwiczenia', 'Święta']
+    server.use(
+      http.get(`${BASE}/filters`, () => HttpResponse.json({ contentTypes: [], collections })),
+    )
+
+    renderRoute(<ListRoute />)
+
+    const select = await screen.findByLabelText('Kolekcja')
+    const names = within(select).getAllByRole('option')
+    expect(names.map((option) => option.textContent)).toEqual([
+      'Wszystkie',
+      'ananas',
+      'Ćwiczenia',
+      'Dom',
+      'Święta',
+      'Zakupy',
+    ])
+  })
+
   it('wybrany filtr zmienia zapytanie', async () => {
     const requests = recordListRequests()
     const user = userEvent.setup()

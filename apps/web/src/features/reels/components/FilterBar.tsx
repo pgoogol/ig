@@ -9,19 +9,18 @@ interface Props {
   onChange: (name: FilterName, value: string) => void
 }
 
-const toOption = (value: string): Option => [value, value]
+// baza sortuje po kodach znaków, więc „Święta" stałyby za „Zakupami"
+const { compare } = new Intl.Collator('pl')
+const toOptions = (values: string[] = []) =>
+  values.toSorted(compare).map((value): Option => [value, value])
 const unfinished = Object.entries(statusLabels).filter(([status]) => status !== 'ANALYZED')
 
 export default function FilterBar({ params, onChange }: Props) {
   const { data } = useFilters()
   const all: Option = ['', 'Wszystkie']
   const filters: { name: FilterName; label: string; options: Option[] }[] = [
-    { name: 'type', label: 'Typ', options: [all, ...(data?.contentTypes ?? []).map(toOption)] },
-    {
-      name: 'collection',
-      label: 'Kolekcja',
-      options: [all, ...(data?.collections ?? []).map(toOption)],
-    },
+    { name: 'type', label: 'Typ', options: [all, ...toOptions(data?.contentTypes)] },
+    { name: 'collection', label: 'Kolekcja', options: [all, ...toOptions(data?.collections)] },
     {
       name: 'status',
       label: 'Stan',

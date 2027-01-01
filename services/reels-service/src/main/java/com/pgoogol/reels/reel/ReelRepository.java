@@ -69,12 +69,31 @@ public interface ReelRepository extends JpaRepository<Reel, UUID> {
 
     /** Rolka wysłana w międzyczasie od nowa zatrzymuje odbiorcę, bo na jej wynik ktoś czeka. */
     @Modifying
-    @Query("""
-        update versioned Reel r
-        set r.chatId = null
-        where r.shortcode = :shortcode and r.status in (ANALYZED, FAILED)
+    @Query(nativeQuery = true, value = """
+        update reel
+        set chat_id = null, delay_notified = false, version = version + 1
+        where shortcode = :shortcode and status in ('ANALYZED', 'FAILED')
         """)
     void markNotified(String shortcode);
+
+    /**
+     * Rolka, na którą czat poczeka dłużej niż do podanej chwili i jeszcze o tym nie wie. Kolumny
+     * {@code delay_notified} potrzebuje tylko powiadamianie, więc encja jej nie ma.
+     */
+    @Query(nativeQuery = true, value = """
+        select * from reel
+        where chat_id is not null and next_attempt_at > :later and not delay_notified
+        order by updated_at
+        limit 1
+        """)
+    Optional<Reel> findNextDelayed(Instant later);
+
+    @Modifying
+    @Query(nativeQuery = true, value = """
+        update reel set delay_notified = true
+        where shortcode = :shortcode and next_attempt_at is not null
+        """)
+    void markDelayNotified(String shortcode);
 
     /** Rolki, po które ostatnio poszliśmy do Instagrama, od najnowszej. */
     @Query("""

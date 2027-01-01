@@ -47,7 +47,7 @@ describe('import z Instagrama', () => {
     await user.click(screen.getByRole('checkbox', { name: /Remont/ }))
 
     expect(
-      screen.getByText(/^Wybrane rolki: 2\. .* po 15 na dobę, .* najwyżej 1 dzień\.$/),
+      screen.getByText(/^Wybrane rolki: 2\. .* po 15 na dobę, .* mniej więcej 1 dzień\.$/),
     ).toBeVisible()
   })
 

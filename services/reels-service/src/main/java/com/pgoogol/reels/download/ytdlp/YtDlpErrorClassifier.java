@@ -24,9 +24,13 @@ public class YtDlpErrorClassifier {
         Pattern.compile("^(?:ERROR|yt-dlp: error): (?:\\[[^]]+] [^:\\s]+: )?(.+)$",
             Pattern.MULTILINE);
 
-    /** Prośba o zgłoszenie błędu i odsyłacze, które yt-dlp dokleja do treści. */
-    private static final Pattern BOILERPLATE =
-        Pattern.compile("(?:[;,] please report this issue| See\\s+https?:| \\(caused by ).*$");
+    /**
+     * Prośba o zgłoszenie błędu, odsyłacze i czas, które yt-dlp dokleja do treści. Czas jest przy
+     * każdej próbie inny, a nowy powód przerwy to nowy alarm.
+     */
+    private static final Pattern BOILERPLATE = Pattern.compile("""
+        (?:[;,] please report this issue| See\\s+https?:| \\(caused by ).*$\
+        | after \\d+ (?:ms|milliseconds)""");
 
     /** Kolejność ma znaczenie: wygrywa pierwsza pasująca reguła. */
     private static final List<Rule> RULES = List.of(
@@ -71,7 +75,7 @@ public class YtDlpErrorClassifier {
         }
         String message = matcher.group(1);
         Matcher boilerplate = BOILERPLATE.matcher(message);
-        String cleaned = boilerplate.replaceFirst("");
+        String cleaned = boilerplate.replaceAll("");
         int length = Math.min(cleaned.length(), MAX_DETAIL_LENGTH);
         return cleaned.substring(0, length);
     }

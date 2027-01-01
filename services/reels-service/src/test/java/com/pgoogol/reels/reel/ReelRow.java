@@ -141,7 +141,8 @@ public final class ReelRow {
 
     private String lastError() {
 
-        if (Objects.equals(status, ReelStatus.FAILED)) {
+        boolean hasFailed = Objects.equals(status, ReelStatus.FAILED) || attempts > 0;
+        if (hasFailed) {
 
             return "poprzedni błąd";
         }

@@ -19,6 +19,7 @@ import com.pgoogol.reels.domain.model.ReelStatus;
 import com.pgoogol.reels.domain.model.WorkerStep;
 import com.pgoogol.reels.domain.notification.Notification;
 import com.pgoogol.reels.domain.notification.Notification.NoteReady;
+import com.pgoogol.reels.domain.notification.Notification.ReelDelayed;
 import com.pgoogol.reels.domain.notification.Notification.ReelFailed;
 import com.pgoogol.reels.domain.notification.Notification.StepPaused;
 import com.pgoogol.reels.domain.port.NotificationSender;
@@ -26,6 +27,8 @@ import com.pgoogol.reels.ingest.ReelIngestService;
 import com.pgoogol.reels.reel.Reel;
 import com.pgoogol.reels.reel.ReelQueue;
 import com.pgoogol.reels.reel.ReelRepository;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -42,6 +45,7 @@ class NotificationWorkerTest {
     private static final Analyzed NOTE = AnalysisFixtures.note();
     private static final Notification READY = new NoteReady(SHORTCODE, NOTE.result());
     private static final Notification FAILED = new ReelFailed(SHORTCODE, "poprzedni błąd");
+    private static final Notification DELAYED = new ReelDelayed(SHORTCODE, "poprzedni błąd");
     private static final Notification LIMIT = new StepPaused(WorkerStep.ANALYSIS, "limit");
 
     @Autowired
@@ -164,6 +168,58 @@ class NotificationWorkerTest {
     }
 
     @Test
+    @DisplayName("o próbie przełożonej na jutro czat dowiaduje się raz")
+    void sendNext_whenRetryIsTomorrow_saysSoOnce() {
+
+        // given
+        retryIn(Duration.ofDays(1));
+        telegramWorks();
+
+        // when
+        runTimes(2);
+
+        // then
+        verify(notificationSender).send(DELAYED);
+    }
+
+    @Test
+    @DisplayName("krótkie czekanie na następną próbę nie zawraca głowy")
+    void sendNext_whenRetryIsSoon_sendsNothing() {
+
+        // given
+        retryIn(Duration.ofHours(1));
+
+        // when
+        notificationWorker.sendNext();
+
+        // then
+        verifyNoInteractions(notificationSender);
+    }
+
+    @Test
+    @DisplayName("po wyniku i nowej wysyłce linku następne opóźnienie jest znowu nowiną")
+    void sendNext_whenDelayReturnsAfterResult_saysSoAgain() {
+
+        // given
+        retryIn(Duration.ofDays(1));
+        telegramWorks();
+        notificationWorker.sendNext();
+        jdbcClient.sql("update reel set status = 'FAILED', next_attempt_at = null").update();
+        notificationWorker.sendNext();
+
+        // when
+        reelIngestService.submit(SHORTCODE, ReelSource.TELEGRAM, null, CHAT);
+        jdbcClient.sql("""
+            update reel
+            set next_attempt_at = now() + interval '1 day', last_error = 'poprzedni błąd'
+            """).update();
+        notificationWorker.sendNext();
+
+        // then
+        verify(notificationSender, times(2)).send(DELAYED);
+    }
+
+    @Test
     @DisplayName("alarm wyprzedza notatki")
     void sendNext_whenStepIsPaused_sendsAlarmFirst() {
 
@@ -232,6 +288,13 @@ class NotificationWorkerTest {
 
         reel(SHORTCODE.value()).status(ReelStatus.ANALYZING).chatId(chatId).insert(jdbcClient);
         analysisOutcomeService.save(SHORTCODE, NOTE);
+    }
+
+    private void retryIn(Duration delay) {
+
+        Instant attemptAt = Instant.now().plus(delay);
+        reel(SHORTCODE.value()).attempts(3).nextAttemptAt(attemptAt).chatId(CHAT)
+            .insert(jdbcClient);
     }
 
     private void telegramWorks() {

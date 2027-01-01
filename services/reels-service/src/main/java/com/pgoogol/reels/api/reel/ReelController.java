@@ -6,6 +6,7 @@ import com.pgoogol.reels.domain.model.ReelStatus;
 import com.pgoogol.reels.ingest.LinkSubmission;
 import com.pgoogol.reels.ingest.LinkSubmissionService;
 import com.pgoogol.reels.reel.Reel;
+import com.pgoogol.reels.reel.ReelOrder;
 import com.pgoogol.reels.reel.ReelQueryService;
 import com.pgoogol.reels.reel.ReelSearch;
 import jakarta.validation.Valid;
@@ -56,10 +57,11 @@ public class ReelController {
         @RequestParam(required = false) String collection,
         @RequestParam(required = false) List<ReelStatus> status,
         @RequestParam(required = false) ReelSource source,
+        @RequestParam(defaultValue = "NEWEST") ReelOrder order,
         @RequestParam(defaultValue = "0") @Min(0) int page,
         @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
 
-        ReelSearch filters = new ReelSearch(q, type, collection, status, source);
+        ReelSearch filters = new ReelSearch(q, type, collection, status, source, order);
         Page<Reel> reels = reelQueryService.search(filters, page, size);
         return PageResponse.of(reels, mapper::toSummary);
     }

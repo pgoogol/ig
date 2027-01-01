@@ -4,7 +4,7 @@ import type { ReelFilters } from '@/features/reels/api'
 import { titleOf } from '@/features/reels/components/ReelCard'
 import RetryButton from '@/features/reels/components/RetryButton'
 import StatusBadge from '@/features/reels/components/StatusBadge'
-import { pendingStatuses, stepLabels } from '@/features/reels/labels'
+import { canRetry, pendingStatuses, stepLabels } from '@/features/reels/labels'
 import { useQueue, useReels } from '@/features/reels/state/queries'
 import { formatMoment } from '@/shared/format'
 import { buildHash } from '@/shared/hooks/useHashRoute'
@@ -12,7 +12,7 @@ import LoadError from '@/shared/ui/LoadError'
 
 /** Dłuższą listę pokazuje ekran notatek z filtrem stanu. */
 const SIZE = 50
-const PENDING: ReelFilters = { status: pendingStatuses, size: SIZE }
+const PENDING: ReelFilters = { status: pendingStatuses, order: 'QUEUE', size: SIZE }
 const FAILED: ReelFilters = { status: ['FAILED'], size: SIZE }
 
 export default function QueueRoute() {
@@ -100,11 +100,7 @@ function Row({ reel }: { reel: ReelSummaryResponse }) {
           <p className="muted">Następna próba: {formatMoment(reel.nextAttemptAt)}</p>
         )}
       </div>
-      {reel.status === 'FAILED' ? (
-        <RetryButton url={reel.url} />
-      ) : (
-        <StatusBadge status={reel.status} />
-      )}
+      {canRetry(reel) ? <RetryButton url={reel.url} /> : <StatusBadge status={reel.status} />}
     </li>
   )
 }

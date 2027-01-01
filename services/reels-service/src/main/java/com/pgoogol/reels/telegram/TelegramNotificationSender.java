@@ -5,6 +5,7 @@ import com.pgoogol.reels.domain.ingest.Shortcode;
 import com.pgoogol.reels.domain.model.WorkerStep;
 import com.pgoogol.reels.domain.notification.Notification;
 import com.pgoogol.reels.domain.notification.Notification.NoteReady;
+import com.pgoogol.reels.domain.notification.Notification.ReelDelayed;
 import com.pgoogol.reels.domain.notification.Notification.ReelFailed;
 import com.pgoogol.reels.domain.notification.Notification.StepPaused;
 import com.pgoogol.reels.domain.port.NotificationSender;
@@ -21,6 +22,11 @@ public class TelegramNotificationSender implements NotificationSender {
         Z tej rolki nie będzie notatki: %s
         Powód: %s
         Żeby spróbować od nowa, wyślij link jeszcze raz.""";
+
+    private static final String REEL_DELAYED = """
+        Tej rolki jeszcze nie mam: %s
+        Powód: %s
+        Następna próba za dobę. Żeby nie czekać, wyślij link jeszcze raz.""";
 
     private static final String STEP_PAUSED = """
         %s stoi. Rolki czekają w kolejce i ruszą same, gdy przyczyna minie.
@@ -39,6 +45,11 @@ public class TelegramNotificationSender implements NotificationSender {
             case ReelFailed(Shortcode shortcode, String reason) -> {
 
                 String text = REEL_FAILED.formatted(shortcode.url(), reason);
+                yield telegramClient.sendText(text);
+            }
+            case ReelDelayed(Shortcode shortcode, String reason) -> {
+
+                String text = REEL_DELAYED.formatted(shortcode.url(), reason);
                 yield telegramClient.sendText(text);
             }
             case StepPaused(WorkerStep step, String reason) -> {
