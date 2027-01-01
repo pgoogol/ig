@@ -21,6 +21,15 @@ test('bez logowania nic nie widać, a po wylogowaniu znowu', async ({ page }) =>
   expect((await page.request.get('/reels/api/v1/reels')).status()).toBe(401)
 })
 
+test('pliki widoku zostają w przeglądarce na rok, a strona startowa nie', async ({ request }) => {
+  const start = await request.get('/')
+  const [script] = (await start.text()).match(/\/assets\/[^"]+\.js/)!
+  const asset = await request.get(script)
+
+  expect(start.headers()['cache-control']).toBe('no-cache')
+  expect(asset.headers()['cache-control']).toContain('immutable')
+})
+
 test('notatkę znajduje się po słowie z jej treści, bez polskich znaków', async ({ page }) => {
   await logIn(page)
 

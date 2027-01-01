@@ -18,7 +18,6 @@
   --accent-soft: light-dark(#dff0ea, #17372c);
   --danger: light-dark(#b02a21, #ff9f95);
   --danger-soft: light-dark(#fbe8e6, #3b1f1c);
-  --warning: light-dark(#765000, #f2bd66);
   --warning-soft: light-dark(#fcf0d8, #372b14);
 
   --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;

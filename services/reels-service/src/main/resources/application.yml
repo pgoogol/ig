@@ -9,7 +9,8 @@ spring:
       minimum-idle: 2
       connection-timeout: 3000
       max-lifetime: 1800000
-      leak-detection-threshold: 5000
+      # import całego eksportu z Instagrama trwa kilkanaście sekund i nie jest wyciekiem
+      leak-detection-threshold: 60000
   jpa:
     hibernate:
       ddl-auto: validate
@@ -20,6 +21,10 @@ spring:
   threads:
     virtual:
       enabled: true
+  lifecycle:
+    # tyle trwa najwyżej czekanie na otwarte żądania, a potem na pracę w tle; razem muszą zmieścić
+    # się w stop_grace_period z Compose, bo sesje zapisują się dopiero na końcu
+    timeout-per-shutdown-phase: 10s
 
 server:
   port: 8083
@@ -46,6 +51,8 @@ management:
   endpoint:
     health:
       show-details: when-authorized
+      # token rozszerzenia tylko dodaje rolki, więc szczegółów nie widzi
+      roles: API
 
 logging:
   pattern:

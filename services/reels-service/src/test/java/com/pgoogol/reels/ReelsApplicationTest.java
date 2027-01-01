@@ -1,6 +1,7 @@
 package com.pgoogol.reels;
 
 import static com.pgoogol.reels.api.ApiRequests.authorized;
+import static com.pgoogol.reels.api.ApiRequests.fromExtension;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -58,6 +59,19 @@ class ReelsApplicationTest {
             .andExpect(jsonPath("$.components.download.status").value("UP"))
             .andExpect(jsonPath("$.components.download.details.ytDlp").value("2026.12.12"))
             .andExpect(jsonPath("$.components.download.details.pauseReason").value("blokada"));
+    }
+
+    @Test
+    @DisplayName("token rozszerzenia widzi tylko, że serwis żyje")
+    void health_whenTokenBelongsToExtension_hidesDetails() throws Exception {
+
+        // given
+        when(ytDlpVersion.read()).thenReturn(Optional.of("2026.12.12"));
+
+        // when / then
+        mockMvc.perform(fromExtension(get("/actuator/health")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.components").doesNotExist());
     }
 
     @Test

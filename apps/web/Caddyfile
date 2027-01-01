@@ -14,8 +14,9 @@
 		header Content-Security-Policy "default-src 'self'; base-uri 'none'; frame-ancestors 'none'"
 		header X-Content-Type-Options nosniff
 		header Referrer-Policy no-referrer
-		header Cache-Control no-cache
 		# nazwa pliku zmienia się razem z treścią
 		header /assets/* Cache-Control "public, max-age=31536000, immutable"
+		# pytajnik nie nadpisuje wartości ustawionej wyżej
+		header ?Cache-Control no-cache
 	}
 }

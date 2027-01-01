@@ -3,6 +3,7 @@ package com.pgoogol.reels.api.reel;
 import static com.pgoogol.reels.api.ApiRequests.authorized;
 import static com.pgoogol.reels.api.ApiRequests.fromExtension;
 import static com.pgoogol.reels.api.ApiRequests.withJson;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -23,24 +24,29 @@ import java.nio.charset.StandardCharsets;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 
 /** Token, walidacja i format błędów. Do serwisów nic tu nie dociera, więc baza jest zbędna. */
 @WebMvcTest(controllers = ReelController.class,
     excludeAutoConfiguration = UserDetailsServiceAutoConfiguration.class)
 @Import({SecurityConfig.class, ReelApiMapperImpl.class})
 @EnableConfigurationProperties({ApiSecurityProperties.class, WebLoginProperties.class})
+@ExtendWith(OutputCaptureExtension.class)
 class ReelControllerTest {
 
     private static final String REELS = "/reels/api/v1/reels";
@@ -197,6 +203,23 @@ class ReelControllerTest {
             .andExpect(header().string(HttpHeaders.ACCEPT_RANGES, "bytes"))
             .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "max-age=86400, private"))
             .andExpect(content().bytes(film));
+    }
+
+    @Test
+    @DisplayName("odtwarzacz, który się rozłącza, nie zostawia błędu w logu")
+    void getVideo_whenPlayerDisconnects_logsNoError(CapturedOutput output) throws Exception {
+
+        // given
+        when(reelQueryService.getVideo("some-reel")).thenAnswer(reading -> {
+
+            throw new AsyncRequestNotUsableException("Broken pipe");
+        });
+
+        // when
+        mockMvc.perform(authorized(get(REELS + "/some-reel/video")));
+
+        // then
+        assertThat(output).doesNotContain("ERROR");
     }
 
     @Test

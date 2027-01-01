@@ -106,7 +106,7 @@ function CollectionForm({ exported }: { exported: InstagramExport }) {
   )
 }
 
-/** Górna granica, bo nie wiadomo, które z wybranych rolek już stoją w kolejce. */
+/** Szacunek: część rolek może już stać w kolejce, a usunięte z Instagrama też zajmują limit. */
 function Forecast({ count }: { count: number }) {
   const { data: queue } = useQueue()
   if (!queue) return null
@@ -114,7 +114,7 @@ function Forecast({ count }: { count: number }) {
   return (
     <p>
       Wybrane rolki: {count}. Schodzą po {queue.dailyImportLimit} na dobę, więc razem z tym, co już
-      czeka, potrwa to najwyżej {formatDays(days)}.
+      czeka, potrwa to mniej więcej {formatDays(days)}.
     </p>
   )
 }

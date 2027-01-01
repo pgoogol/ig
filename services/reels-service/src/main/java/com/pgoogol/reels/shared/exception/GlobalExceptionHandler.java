@@ -17,6 +17,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
@@ -87,6 +88,13 @@ public class GlobalExceptionHandler {
     public ErrorResponse handleUnreadableBody(HttpMessageNotReadableException ex) {
 
         return validationFailed(ExceptionMessageConstants.UNREADABLE_BODY);
+    }
+
+    /** Odtwarzacz zrywa połączenie przy przewijaniu i wyjściu z rolki, więc nikt już nie słucha. */
+    @ExceptionHandler(AsyncRequestNotUsableException.class)
+    public void handleDisconnected(AsyncRequestNotUsableException ex) {
+
+        log.debug("Odbiorca zerwał połączenie: {}", ex.getMessage());
     }
 
     /**

@@ -8,6 +8,8 @@ services:
 
   postgres:
     image: postgres:19-alpine
+    # wstaje sam po restarcie komputera, tak jak pozostałe
+    restart: unless-stopped
     environment:
       POSTGRES_DB: reels
       POSTGRES_USER: reels
@@ -30,9 +32,10 @@ services:
       dockerfile: services/reels-service/Dockerfile
     # sprząta procesy potomne po yt-dlp i ffmpeg
     init: true
-    # bot czeka na wiadomość do 5 sekund, a potem jeszcze odpowiada; bez tego ustawienia
-    # Docker Desktop zabija proces już po 3
-    stop_grace_period: 15s
+    restart: unless-stopped
+    # serwis zamyka się najwyżej w dwóch krokach po 10 sekund (timeout-per-shutdown-phase) i dopiero
+    # potem zapisuje sesje; bez tego ustawienia Docker Desktop zabija proces już po 3
+    stop_grace_period: 30s
     depends_on:
       postgres:
         condition: service_healthy
@@ -60,6 +63,7 @@ services:
     build:
       context: ../..
       dockerfile: apps/web/Dockerfile
+    restart: unless-stopped
     depends_on:
       reels-service:
         condition: service_healthy
