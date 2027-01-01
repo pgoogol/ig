@@ -23,8 +23,8 @@ nie dziel jej na osobne aplikacje, nigdy nie stawiaj drugiego frontu obok.
 - pnpm odrzuca wydania młodsze niż doba, bo przejęta paczka zwykle wychodzi na jaw w ciągu
   godzin. Weź wtedy poprzednie wydanie. Nigdy nie zostawiaj `minimumReleaseAgeExclude`,
   które `pnpm add` dopisuje samo.
-- Kod sprawdza TypeScript 7. ESLint i `openapi-typescript` potrzebują jeszcze wersji 6,
-  która stoi w katalogu `js-api`.
+- Kod sprawdza TypeScript 7. Tylko ESLint potrzebuje jeszcze wersji 6, która stoi
+  w katalogu `js-api`.
 
 ## Co wymusza którą regułę
 
