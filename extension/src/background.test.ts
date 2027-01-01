@@ -20,7 +20,7 @@ function recordReels(outcome: string, position?: number) {
   server.use(
     http.post(`${API}/reels`, async ({ request }) => {
       requests.push({ token: request.headers.get('Authorization'), body: await request.json() })
-      return HttpResponse.json({ queued: 1, items: [{ url: REEL, outcome, position }] })
+      return HttpResponse.json({ items: [{ url: REEL, outcome, position }] })
     }),
   )
   return requests

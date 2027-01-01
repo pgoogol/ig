@@ -56,7 +56,6 @@ class ReelApiTest {
             {"urls": ["https://www.instagram.com/reel/DehZj9wggt0/?igsh=1"]}""";
         mockMvc.perform(authorized(withJson(post(REELS), body)))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.queued").value(1))
             .andExpect(jsonPath("$.items[0].shortcode").value("DehZj9wggt0"))
             .andExpect(jsonPath("$.items[0].outcome").value("QUEUED"))
             .andExpect(jsonPath("$.items[0].position").value(1));
@@ -81,7 +80,6 @@ class ReelApiTest {
         // when / then
         mockMvc.perform(authorized(withJson(post(REELS), body)))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.queued").value(1))
             .andExpect(jsonPath("$.items[*].outcome",
                 contains("QUEUED", "INVALID_LINK", "INVALID_LINK")));
         mockMvc.perform(authorized(get(REELS + "/AAAAAAAAAAA")))

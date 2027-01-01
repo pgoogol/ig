@@ -17,7 +17,7 @@ public final class AnalysisFixtures {
         NoteSection exercises = new NoteSection("Ćwiczenia", true,
             List.of("Wykroki: 3 serie po 12 powtórzeń", "Żabki: 30 sekund"));
         AnalysisResult result = new AnalysisResult("Trening", "Żelazne nogi",
-            "Kwadrans bez sprzętu.", List.of(exercises), List.of(), List.of("nogi"), 0.9);
+            "Kwadrans bez sprzętu.", List.of(exercises), List.of(), List.of("nogi"));
         return new Analyzed(result, "gemini-test", "v1");
     }
 }

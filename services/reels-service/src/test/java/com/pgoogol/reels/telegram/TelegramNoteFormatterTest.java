@@ -111,6 +111,6 @@ class TelegramNoteFormatterTest {
     private static AnalysisResult note(NoteSection... sections) {
 
         return new AnalysisResult("Podróże", "Tatry w jeden dzień", "Trasa dla początkujących.",
-            List.of(sections), List.of("cena biletu"), List.of("tatry"), 0.9);
+            List.of(sections), List.of("cena biletu"), List.of("tatry"));
     }
 }

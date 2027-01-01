@@ -333,10 +333,6 @@ export interface SubmitReelsRequest {
   collection?: string
 }
 export interface SubmitReelsResponse {
-  /**
-   * Ile linków trafiło do kolejki
-   */
-  queued: number
   items: SubmitItemResponse[]
 }
 export interface SubmitItemResponse {

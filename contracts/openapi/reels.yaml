@@ -446,12 +446,8 @@ components:
 
     SubmitReelsResponse:
       type: object
-      required: [queued, items]
+      required: [items]
       properties:
-        queued:
-          type: integer
-          format: int32
-          description: Ile linków trafiło do kolejki
         items:
           type: array
           items: { $ref: '#/components/schemas/SubmitItemResponse' }

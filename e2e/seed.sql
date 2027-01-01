@@ -24,7 +24,7 @@ from (values
          "Dodaj roztarty czosnek i majeranek, zahartuj śmietanę i wlej do garnka.",
          "Podawaj z połówkami jajek."]}],
      "missingInfo": ["ile soli dodać na końcu"],
-     "tags": ["żurek", "obiad", "kuchnia polska"], "confidence": 0.95}'),
+     "tags": ["żurek", "obiad", "kuchnia polska"]}'),
   ('ZAKOPANE001', 'META_EXPORT', 'Na weekend', 'ANALYZED', 0, null, null, 'gorskie.sciezki',
    'Zakopane bez nart? Da się!', interval '1 day', '{
      "type": "Podróże", "title": "Zakopane zimą bez nart",
@@ -36,7 +36,7 @@ from (values
        {"heading": "Plan dnia", "numbered": true, "items": [
          "8:30 bus z dworca do Kir.", "13:00 obiad w schronisku Ornak.", "18:00 termy."]}],
      "missingInfo": ["ceny biletów na termy", "rozkład busów w święta"],
-     "tags": ["Tatry", "zima", "spacer"], "confidence": 0.9}'),
+     "tags": ["Tatry", "zima", "spacer"]}'),
   ('PLECY000001', 'TELEGRAM', null, 'ANALYZED', 0, null, null, 'ruch.na.co.dzien',
    'Plecy bez bólu', interval '3 days', '{
      "type": "Trening", "title": "Mocne plecy w kwadrans bez sprzętu",
@@ -44,14 +44,14 @@ from (values
      "sections": [{"heading": "Ćwiczenia", "numbered": true, "items": [
        "Pies z głową w dół: 40 sekund", "Superman: 40 sekund, unoś ręce i nogi naraz",
        "Deska bokiem: po 20 sekund na stronę", "Koci grzbiet: 40 sekund, powoli"]}],
-     "missingInfo": [], "tags": ["plecy", "bez sprzętu"], "confidence": 0.9}'),
+     "missingInfo": [], "tags": ["plecy", "bez sprzętu"]}'),
   ('LAWENDA0001', 'API', null, 'ANALYZED', 0, null, null, null, null, interval '9 days', '{
      "type": "Ogród", "title": "Lawenda z własnych sadzonek",
      "summary": "Jak rozmnożyć lawendę w miesiąc na parapecie.",
      "sections": [{"heading": "Kroki", "numbered": true, "items": [
        "Utnij 10 cm pędu bez kwiatów.", "Oberwij dolne liście i zanurz koniec w ukorzeniaczu.",
        "Wsadź w wilgotne podłoże i przykryj słoikiem."]}],
-     "missingInfo": [], "tags": ["lawenda", "sadzonki"], "confidence": 0.8}'),
+     "missingInfo": [], "tags": ["lawenda", "sadzonki"]}'),
   ('ZDJECIE0001', 'TELEGRAM', null, 'FAILED', 1, null, 'W tym poście nie ma filmu', null, null,
    interval '2 hours', null),
   ('ZDJECIE0002', 'TELEGRAM', null, 'FAILED', 1, null, 'W tym poście nie ma filmu', null, null,

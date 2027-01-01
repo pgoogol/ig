@@ -43,7 +43,7 @@ class GeminiAnalyzerTest {
          "sections": [
            {"heading": "Plan dnia", "numbered": true, "items": ["Wjedź kolejką o 8:00."]},
            {"heading": "Koszty", "numbered": false, "items": ["parking: 40 zł"]}],
-         "missingInfo": ["cena biletu"], "tags": ["góry"], "confidence": 0.9}""";
+         "missingInfo": ["cena biletu"], "tags": ["góry"]}""";
 
     @TempDir
     private Path directory;
@@ -72,7 +72,7 @@ class GeminiAnalyzerTest {
         NoteSection plan = new NoteSection("Plan dnia", true, List.of("Wjedź kolejką o 8:00."));
         NoteSection costs = new NoteSection("Koszty", false, List.of("parking: 40 zł"));
         AnalysisResult result = new AnalysisResult("Podróże", "Tatry w jeden dzień",
-            "Łatwa trasa.", List.of(plan, costs), List.of("cena biletu"), List.of("góry"), 0.9);
+            "Łatwa trasa.", List.of(plan, costs), List.of("cena biletu"), List.of("góry"));
         assertThat(outcome).isEqualTo(new Analyzed(result, "gemini-test", "v1"));
         GEMINI.verifyVideoDeleted();
     }

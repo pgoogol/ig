@@ -124,7 +124,7 @@ class AnalysisWorkerTest {
         // given
         reel("some-reel").status(ReelStatus.DOWNLOADED).insert(jdbcClient);
         AnalysisResult broken = new AnalysisResult("Przepis", "Sernik", "Piecz w 180 \u0000b0C.",
-            List.of(), List.of(), List.of(), 0.9);
+            List.of(), List.of(), List.of());
         when(contentAnalyzer.analyze(any())).thenReturn(new Analyzed(broken, "gemini-test", "v1"));
 
         // when

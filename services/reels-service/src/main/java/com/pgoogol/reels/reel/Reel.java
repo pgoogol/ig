@@ -99,12 +99,6 @@ public class Reel {
 
     void claim(WorkerStep step, Instant now) {
 
-        boolean waiting = Objects.equals(status, step.waiting());
-        if (!waiting) {
-
-            throw new IllegalStateException("Rolka %s ma stan %s, a krok %s bierze %s"
-                .formatted(shortcode, status, step, step.waiting()));
-        }
         status = step.working();
         nextAttemptAt = null;
         updatedAt = now;

@@ -78,6 +78,6 @@ class MarkdownFormatterTest {
 
         return new AnalysisResult("Podróże", "Tatry w jeden dzień",
             "Trasa dla początkujących, około 6 godzin.", sections, missingInfo,
-            List.of("tatry", "góry"), 0.9);
+            List.of("tatry", "góry"));
     }
 }
