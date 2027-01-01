@@ -357,7 +357,7 @@ Wariant AWS, Kafka, wielu użytkowników oraz przekazywanie przepisów do `kitch
 - Przy 15 rolkach na dobę cały eksport zająłby cztery miesiące. Ekran mówi to przed importem, więc można zacząć od wybranych kolekcji. Na płatnym kluczu rolka kosztuje ok. 0,035 $ w Helium i 0,007 $ we Flash-Lite, a limit podnosi się w `.env`.
 - Próba z prawdziwym pobieraniem i limitem ustawionym na 2: dwie rolki z importu się pobrały, trzecia czekała, a link ze strony ją wyprzedził.
 - Bot nie wysyła osobnej wiadomości o imporcie. Liczby pokazuje ekran, na którym się go robi, a długość kolejki podaje `/status`.
-- Generator typów `openapi-typescript` nie dostaje już poprawek. Działa i służy tylko do budowania, ale trzeba wybrać następcę.
+- Generator typów `openapi-typescript` nie dostaje już poprawek. Zastąpił go `json-schema-to-typescript`, który działa bez TypeScriptu, więc wersja 6 zostaje tylko dla ESLint.
 
 ## Wyniki etapu 8 (31.12.2026)
 

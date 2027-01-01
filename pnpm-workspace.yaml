@@ -25,8 +25,8 @@ catalog:
   eslint-plugin-react-hooks: 7.1.1
   fflate: 0.8.4
   jsdom: 31.3.0
+  json-schema-to-typescript: 18.3.0
   msw: 3.0.13
-  openapi-typescript: 7.13.0
   prettier: 3.10.3
   react: 19.3.1
   react-dom: 19.3.1
@@ -39,10 +39,7 @@ catalog:
   zod: 4.6.7
 
 catalogs:
-  # ESLint i generator typów używają kompilatora jako biblioteki JavaScript. TypeScript 7 już
-  # jej nie ma, więc dostają ostatnią wersję 6. Kod sprawdza i tak wersja 7.
+  # ESLint używa kompilatora jako biblioteki JavaScript. TypeScript 7 już jej nie ma, więc
+  # dostaje ostatnią wersję 6. Kod sprawdza i tak wersja 7.
   js-api:
     typescript: 6.0.3
-
-overrides:
-  openapi-typescript>typescript:peer: '6'
