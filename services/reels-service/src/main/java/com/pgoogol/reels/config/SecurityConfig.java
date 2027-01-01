@@ -31,17 +31,21 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 public class SecurityConfig {
 
     private static final String SESSION = "/reels/api/v1/session";
+    private static final String[] ADDING = {"/reels/api/v1/reels", "/reels/api/v1/imports"};
     private static final String[] PUBLIC = {"/actuator/health/**", "/actuator/info"};
 
-    /** Konsola i rozszerzenie. Bez sesji i CSRF, bo przeglądarka nie dokłada nagłówka sama. */
+    /**
+     * Konsola może wszystko, a rozszerzenie tylko dodaje rolki. Bez sesji i CSRF, bo przeglądarka
+     * nie dokłada nagłówka sama.
+     */
     @Bean
     @Order(1)
     public SecurityFilterChain tokenSecurity(HttpSecurity http, ApiSecurityProperties properties,
         @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver) {
 
-        if (!properties.hasToken()) {
+        if (properties.apiToken().isBlank()) {
 
-            log.warn("Brak REELS_API_TOKEN: REST odrzuci każde żądanie z tokenem");
+            log.warn("Brak REELS_API_TOKEN: konsola nie ma dostępu do REST");
         }
         ApiTokenFilter apiTokenFilter = new ApiTokenFilter(properties);
         return withCommonRules(http, resolver)
@@ -52,7 +56,9 @@ public class SecurityConfig {
                 session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(requests -> requests
                 .requestMatchers(PUBLIC).permitAll()
-                .anyRequest().authenticated())
+                .requestMatchers(HttpMethod.POST, ADDING).hasAnyRole("API", "EXTENSION")
+                .requestMatchers(HttpMethod.GET, SESSION).hasAnyRole("API", "EXTENSION")
+                .anyRequest().hasRole("API"))
             .addFilterBefore(apiTokenFilter, AnonymousAuthenticationFilter.class)
             .build();
     }

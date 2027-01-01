@@ -3,6 +3,7 @@ paths:
   - "services/**"
   - "deploy/**"
   - "e2e/**"
+  - "extension/**"
 ---
 
 # Rules specific to reels
@@ -81,6 +82,7 @@ sections, so a workout gets exercises and a trip gets places and costs.
 | pure logic | plain unit test, no Spring |
 | SQL, locks, constraints, transactions, the whole path through REST | `@IntegrationTest` |
 | a screen and its requests | Vitest with MSW, next to the component |
+| the Chrome extension | Vitest with MSW and a made-up Instagram page, in `extension/` |
 | whether the browser, Caddy, the service and the database fit together | Playwright in `e2e/` |
 
 Playwright starts its own Compose project and removes it afterwards, volumes included. Never
@@ -118,6 +120,24 @@ point it at the everyday project, because that one holds real notes.
   too, or every import would bring back all the deleted reels.
 - `daily-import-limit` is checked at the download, and through it covers the analysis. New
   links share the Gemini quota, so keep the limit below it.
+
+## Chrome extension
+
+- One click on its icon does everything: it sends the open reel or syncs the open list of
+  saved posts. Nothing reaches Instagram's page before the click, so the extension asks for no
+  standing access to that site.
+- Its token, `REELS_EXTENSION_TOKEN`, may add reels and check itself. Whatever reads anything
+  stays closed to it.
+- Functions from `page.ts` run on Instagram's page, and the browser moves only their text
+  there. None may use an import or a constant from outside its own body.
+- On a list of saved posts only the icon on a tile tells a reel from a photo. Its label is in
+  the language of the page, and the address of a reel may say `/p/` as well.
+- Instagram keeps only the tiles near the screen, so scroll one screen at a time and read after
+  every step. `role="progressbar"` at the bottom means that there is more to load.
+- A sync stops at twenty reels in a row that the service knows, counted with `dryRun`, and then
+  sends everything in one request. Long scrolling looks like a bot and puts the account at risk.
+- When Instagram changes its page, check these facts on the real one. Read only the structure
+  and never copy names, codes or pictures from it into the repository.
 
 ## Running yt-dlp
 

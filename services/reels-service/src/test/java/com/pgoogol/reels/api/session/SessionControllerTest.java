@@ -1,5 +1,6 @@
 package com.pgoogol.reels.api.session;
 
+import static com.pgoogol.reels.api.ApiRequests.fromExtension;
 import static com.pgoogol.reels.api.ApiRequests.withJson;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -42,6 +43,15 @@ class SessionControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Test
+    @DisplayName("rozszerzenie sprawdza tu swój token")
+    void get_whenTokenBelongsToExtension_returnsNoContent() throws Exception {
+
+        // when / then
+        mockMvc.perform(fromExtension(get(SESSION)))
+            .andExpect(status().isNoContent());
+    }
 
     @Test
     @DisplayName("niezalogowana przeglądarka dostaje 401 i token CSRF, ale nie sesję")

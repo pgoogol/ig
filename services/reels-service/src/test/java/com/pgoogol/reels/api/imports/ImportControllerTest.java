@@ -1,6 +1,7 @@
 package com.pgoogol.reels.api.imports;
 
 import static com.pgoogol.reels.api.ApiRequests.authorized;
+import static com.pgoogol.reels.api.ApiRequests.fromExtension;
 import static com.pgoogol.reels.api.ApiRequests.withJson;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -48,7 +49,7 @@ class ImportControllerTest {
         // given
         SavedReel fresh = new SavedReel("https://www.instagram.com/reel/AAAAAAAAAAA/", "Na lato");
         SavedReel known = new SavedReel("https://www.instagram.com/reel/BBBBBBBBBBB/", null);
-        when(reelImportService.importAll(List.of(fresh, known))).thenReturn(1);
+        when(reelImportService.importAll(List.of(fresh, known), false)).thenReturn(1);
         String body = """
             {"reels": [
               {"url": "https://www.instagram.com/reel/AAAAAAAAAAA/", "collection": "Na lato"},
@@ -59,6 +60,22 @@ class ImportControllerTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.added").value(1))
             .andExpect(jsonPath("$.skipped").value(1));
+    }
+
+    @Test
+    @DisplayName("rozszerzenie może zapytać, ile rolek jest nowych, bez ich dodawania")
+    void importReels_whenExtensionOnlyCounts_passesDryRun() throws Exception {
+
+        // given
+        SavedReel reel = new SavedReel("https://www.instagram.com/p/AAAAAAAAAAA/", null);
+        when(reelImportService.importAll(List.of(reel), true)).thenReturn(1);
+        String body = """
+            {"reels": [{"url": "https://www.instagram.com/p/AAAAAAAAAAA/"}]}""";
+
+        // when / then
+        mockMvc.perform(fromExtension(withJson(post(IMPORTS).param("dryRun", "true"), body)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.added").value(1));
     }
 
     @ParameterizedTest

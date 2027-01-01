@@ -3,6 +3,7 @@ paths:
   - "services/**"
   - "deploy/**"
   - "e2e/**"
+  - "extension/**"
 ---
 
 # Reguły tylko dla reels
@@ -84,6 +85,7 @@ dostaje ćwiczenia, a podróż miejsca i koszty.
 | czysta logika | zwykły test jednostkowy, bez Springa |
 | SQL, blokady, ograniczenia, transakcje, cała ścieżka przez REST | `@IntegrationTest` |
 | ekran i jego zapytania | Vitest z MSW, obok komponentu |
+| rozszerzenie Chrome | Vitest z MSW i zmyśloną stroną Instagrama, w `extension/` |
 | czy przeglądarka, Caddy, serwis i baza do siebie pasują | Playwright w `e2e/` |
 
 Playwright stawia własny projekt Compose, a potem usuwa go razem z wolumenami. Nigdy nie
@@ -120,6 +122,24 @@ kieruj go na zwykły projekt, bo tam leżą prawdziwe notatki.
   bo inaczej każdy import przywracałby wszystkie usunięte.
 - `daily-import-limit` działa przy pobieraniu, a przez nie obejmuje też analizę. Nowe linki
   korzystają z tej samej puli Gemini, więc trzymaj limit poniżej niej.
+
+## Rozszerzenie Chrome
+
+- Wszystko robi jedno kliknięcie ikony: wysyła otwartą rolkę albo synchronizuje otwartą listę
+  zapisanych. Przed kliknięciem nic nie trafia na stronę Instagrama, więc rozszerzenie nie
+  prosi o stały dostęp do niej.
+- Jego token, `REELS_EXTENSION_TOKEN`, pozwala dodawać rolki i sprawdzić sam siebie. Wszystko,
+  co cokolwiek czyta, zostaje dla niego zamknięte.
+- Funkcje z `page.ts` działają na stronie Instagrama, a przeglądarka przenosi tam sam ich tekst.
+  Żadna nie może użyć importu ani stałej spoza własnego ciała.
+- Na liście zapisanych rolkę od zdjęcia odróżnia tylko ikona na kafelku. Jej nazwa jest w języku
+  strony, a adres rolki też może mieć postać `/p/`.
+- Instagram trzyma tylko kafelki z okolicy ekranu, więc przewijaj po jednym ekranie i czytaj po
+  każdym kroku. `role="progressbar"` na dole oznacza, że jest co wczytywać.
+- Synchronizacja kończy się na dwudziestu rolkach z rzędu, które serwis zna. Liczy je `dryRun`,
+  a potem wszystko idzie jednym żądaniem. Długie przewijanie wygląda jak bot i naraża konto.
+- Gdy Instagram zmieni stronę, sprawdź te fakty na prawdziwej. Czytaj samą budowę i nigdy nie
+  kopiuj z niej do repozytorium nazw, kodów ani obrazków.
 
 ## Uruchamianie yt-dlp
 

@@ -1,6 +1,7 @@
 package com.pgoogol.reels.api.reel;
 
 import static com.pgoogol.reels.api.ApiRequests.authorized;
+import static com.pgoogol.reels.api.ApiRequests.fromExtension;
 import static com.pgoogol.reels.api.ApiRequests.withJson;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.notNullValue;
@@ -114,6 +115,30 @@ class ReelControllerTest {
         // when / then
         mockMvc.perform(get(REELS).header(HttpHeaders.AUTHORIZATION, authorization))
             .andExpect(status().isUnauthorized());
+        verifyNoInteractions(reelQueryService);
+    }
+
+    @Test
+    @DisplayName("rozszerzenie dodaje rolki swoim tokenem")
+    void submit_whenTokenBelongsToExtension_isAllowed() throws Exception {
+
+        // given
+        String body = """
+            {"urls": ["https://www.instagram.com/p/DehZj9wggt0/"], "source": "CHROME_EXT"}""";
+
+        // when / then
+        mockMvc.perform(fromExtension(withJson(post(REELS), body)))
+            .andExpect(status().isOk());
+    }
+
+    @ParameterizedTest
+    @DisplayName("token rozszerzenia nie czyta rolek, notatek ani filmów")
+    @ValueSource(strings = {"", "/some-reel", "/some-reel/markdown", "/some-reel/video"})
+    void anyRead_whenTokenBelongsToExtension_isForbidden(String path) throws Exception {
+
+        // when / then
+        mockMvc.perform(fromExtension(get(REELS + path)))
+            .andExpect(status().isForbidden());
         verifyNoInteractions(reelQueryService);
     }
 

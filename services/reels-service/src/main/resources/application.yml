@@ -61,8 +61,9 @@ reels:
   # biblioteka filmów: zapisuje do niej pobieranie, a czyta analiza
   video-directory: /data/reels
   security:
-    # pusty token zamyka tę drogę: żadne żądanie z tokenem nie przejdzie
+    # pusty token zamyka swoją drogę; ten daje pełny dostęp, a następny tylko dodaje rolki
     api-token: ${REELS_API_TOKEN:}
+    extension-token: ${REELS_EXTENSION_TOKEN:}
   web-login:
     # skrót BCrypt hasła do przeglądarki; bez niego nikt się nie zaloguje
     password-hash: ${REELS_WEB_PASSWORD_HASH:}

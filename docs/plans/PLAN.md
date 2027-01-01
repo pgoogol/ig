@@ -246,12 +246,12 @@ Porty w domenie: `VideoDownloader`, `ContentAnalyzer`, `NotificationSender`. Wyn
 
 **Gałąź:** `etap-8-rozszerzenie`
 
-1. TypeScript, Manifest V3, uprawnienia tylko do Instagrama i adresu twojego serwera.
-2. Przycisk „Wyślij" na stronie rolki.
-3. Przycisk „Synchronizuj" na stronie zapisanych: przewija listę, zbiera linki z nazwą kolekcji i wysyła je do `POST /reels/api/v1/imports`, tak jak import z etapu 6.
-4. Opcje: adres serwera i token. Żądania wysyła service worker. Rozszerzenie dostaje osobny token, żeby dało się go unieważnić bez wymiany głównego.
+1. TypeScript i Manifest V3 w katalogu `extension/`. Dostęp do karty daje dopiero kliknięcie ikony, a na adres serwera przeglądarka pyta o zgodę w opcjach. Stałego dostępu do Instagrama nie ma.
+2. Kliknięcie ikony na stronie rolki wysyła ją do kolejki, przed rolki z importu.
+3. Kliknięcie na liście zapisanych, czyli w kolekcji albo we „Wszystkich postach", przewija ją od góry, zbiera rolki z nazwą kolekcji i wysyła je do `POST /reels/api/v1/imports`. Kończy na dwudziestu rolkach z rzędu, które serwis zna. Liczy je `?dryRun=true`, bez zapisu.
+4. Opcje: adres serwera i osobny token, `REELS_EXTENSION_TOKEN`. Pozwala tylko dodawać rolki, więc po wycieku nikt nie przeczyta notatek, a wymiana nie rusza głównego tokenu.
 
-**Testy:** zbieranie linków na zapisanych fragmentach HTML, wysyłka, zły token.
+**Testy:** zbieranie linków na zmyślonej stronie, która jak prawdziwa trzyma tylko kafelki z okolicy, koniec na znanych rolkach, przerwana synchronizacja, zły token, uprawnienia tokenu w serwisie.
 
 **Sprawdzasz:** wysyłasz rolkę jednym kliknięciem, a synchronizacja podaje liczbę nowych.
 
@@ -266,6 +266,7 @@ Porty w domenie: `VideoDownloader`, `ContentAnalyzer`, `NotificationSender`. Wyn
 | 5 | Hasło do widoku: jego skrót w `.env`, w `REELS_WEB_PASSWORD_HASH` |
 | 6 | Eksport z Instagrama w JSON. Zamów go wcześniej, bo czeka się do kilku dni |
 | 7 | Wynik `probe.sh` z Oracle, konto i instancja, ewentualnie Tailscale w domu |
+| 8 | Token rozszerzenia w `.env`, w `REELS_EXTENSION_TOKEN` |
 
 Sekrety wpisujesz sam do `.env`. Nie wklejaj ich do czatu.
 
@@ -357,3 +358,12 @@ Wariant AWS, Kafka, wielu użytkowników oraz przekazywanie przepisów do `kitch
 - Próba z prawdziwym pobieraniem i limitem ustawionym na 2: dwie rolki z importu się pobrały, trzecia czekała, a link ze strony ją wyprzedził.
 - Bot nie wysyła osobnej wiadomości o imporcie. Liczby pokazuje ekran, na którym się go robi, a długość kolejki podaje `/status`.
 - Generator typów `openapi-typescript` nie dostaje już poprawek. Zastąpił go `json-schema-to-typescript`, który działa bez TypeScriptu, więc wersja 6 zostaje tylko dla ESLint.
+
+## Wyniki etapu 8 (31.12.2026)
+
+- Zrobiony przed etapem 7, bo nie potrzebuje Oracle.
+- Zamiast przycisków na stronie Instagrama jest jedna ikona rozszerzenia. Nie psuje się przy zmianach strony i nie wymaga stałego dostępu do niej.
+- Na liście zapisanych rolkę od zdjęcia odróżnia tylko ikona „Klip" na kafelku. Adres nie wystarcza: na liście wszystkich postów rolki też mają `/p/`.
+- Instagram trzyma na stronie około 50 kafelków i dokłada po 21, co 2–7 sekund. Przejście 2000 pozycji trwałoby ponad 6 minut i wyglądało na automat, dlatego synchronizacja kończy się na znanych rolkach.
+- Czytanie i przewijanie sprawdziłem na prawdziwej stronie, na jednej kolekcji: 32 rolki z eksportu w tej samej kolejności i jedna zapisana później.
+- W Edge 159, na stronie, która udaje Instagram: ze 130 kafelków weszło 117 rolek bez zdjęć, ponowna synchronizacja trwała 6 sekund, a token rozszerzenia dostał 403 przy czytaniu notatek.

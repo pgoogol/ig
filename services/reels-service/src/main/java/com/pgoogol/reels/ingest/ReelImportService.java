@@ -13,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.interceptor.TransactionAspectSupport;
 
 /**
  * Dodaje zaległe rolki. Znanych nie rusza, także nieudanych: inaczej każdy kolejny import
@@ -26,11 +27,19 @@ public class ReelImportService {
     private final ReelRepository reelRepository;
     private final Clock clock;
 
-    /** @return ile rolek przybyło */
+    /**
+     * @param dryRun tylko policz, bez zapisu
+     * @return ile rolek przybyło
+     */
     @Transactional
-    public int importAll(List<SavedReel> reels) {
+    public int importAll(List<SavedReel> reels, boolean dryRun) {
 
-        return reels.stream().mapToInt(this::addIfNew).sum();
+        int added = reels.stream().mapToInt(this::addIfNew).sum();
+        if (dryRun) {
+
+            TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+        }
+        return added;
     }
 
     private int addIfNew(SavedReel reel) {

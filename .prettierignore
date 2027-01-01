@@ -3,6 +3,7 @@
 !/apps/
 !/libs/
 !/e2e/
+!/extension/
 
 # zapisuje go generator, a CI porównuje wynik co do znaku
 *.generated.ts

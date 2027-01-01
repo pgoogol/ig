@@ -16,6 +16,7 @@ to jedna gałąź i jeden PR.
 | `services/reels-service/` | aplikacja Spring Boot z adapterami, pakiet `com.pgoogol.reels` |
 | `apps/web/` | widok w React, podaje go Caddy |
 | `libs/ts/api-client/` | typy dla frontu, generowane z kontraktu |
+| `extension/` | rozszerzenie Chrome, działa też w Edge |
 | `e2e/` | testy w przeglądarce, na całym zestawie |
 | `contracts/openapi/` | kontrakt REST, źródło prawdy dla API |
 | `deploy/compose/` | środowisko lokalne |
@@ -35,13 +36,15 @@ to jedna gałąź i jeden PR.
 | Front na hoście | `pnpm --filter web dev`, widok na `http://localhost:5174` |
 | Typy po zmianie kontraktu | `pnpm --filter @reels/api-client generate` |
 | Testy w przeglądarce | `pnpm e2e` |
+| Rozszerzenie | `pnpm --filter extension build`, potem `chrome://extensions`, tryb dewelopera i „Załaduj rozpakowane" na `extension/dist` |
 | Stan pobierania | `curl -H "Authorization: Bearer $REELS_API_TOKEN" http://localhost:8083/actuator/health` |
 | Notatka z rolki | `curl -H "Authorization: Bearer $REELS_API_TOKEN" http://localhost:8083/reels/api/v1/reels/<kod>/markdown` |
 | Obraz z samym yt-dlp | `docker build --target ytdlp -t reels-ytdlp -f services/reels-service/Dockerfile .` |
 | Próba pobrania | `docker run --rm -v "$PWD/links.txt:/links.txt:ro" reels-ytdlp probe /links.txt` |
 
 REST wymaga nagłówka `Authorization: Bearer` z wartością `REELS_API_TOKEN` z pliku
-`.env`. Bez tej zmiennej aplikacja startuje, ale odrzuca każde żądanie.
+`.env`. Bez tej zmiennej aplikacja startuje, ale odrzuca każde żądanie. Rozszerzenie ma
+własny token, `REELS_EXTENSION_TOKEN`, który pozwala tylko dodawać rolki.
 
 Widok działa na `http://localhost:8093`, a z telefonu w domowej sieci pod adresem komputera
 z tym samym portem. Hasło ustawia `REELS_WEB_PASSWORD_HASH` w `.env`. Aplikacja słucha na
