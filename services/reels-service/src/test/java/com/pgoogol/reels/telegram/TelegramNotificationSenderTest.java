@@ -32,7 +32,7 @@ class TelegramNotificationSenderTest {
 
     private static final Shortcode SHORTCODE = new Shortcode("DehZj9wggt0");
     private static final Notification NOTE =
-        new NoteReady(SHORTCODE, AnalysisFixtures.note().result());
+        new NoteReady(SHORTCODE, AnalysisFixtures.analyzed().note());
 
     @Mock
     private TelegramClient telegramClient;

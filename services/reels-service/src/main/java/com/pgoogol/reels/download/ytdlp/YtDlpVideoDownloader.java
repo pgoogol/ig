@@ -1,10 +1,10 @@
 package com.pgoogol.reels.download.ytdlp;
 
-import com.pgoogol.reels.domain.download.DownloadResult;
-import com.pgoogol.reels.domain.download.DownloadResult.Downloaded;
-import com.pgoogol.reels.domain.download.DownloadResult.Misconfigured;
-import com.pgoogol.reels.domain.download.DownloadResult.Transient;
-import com.pgoogol.reels.domain.download.DownloadResult.Unavailable;
+import com.pgoogol.reels.domain.download.DownloadOutcome;
+import com.pgoogol.reels.domain.download.DownloadOutcome.Downloaded;
+import com.pgoogol.reels.domain.download.DownloadOutcome.Outage;
+import com.pgoogol.reels.domain.download.DownloadOutcome.Transient;
+import com.pgoogol.reels.domain.download.DownloadOutcome.Unavailable;
 import com.pgoogol.reels.domain.ingest.Shortcode;
 import com.pgoogol.reels.domain.port.VideoDownloader;
 import java.io.IOException;
@@ -32,7 +32,7 @@ public class YtDlpVideoDownloader implements VideoDownloader {
     private final YtDlpProperties properties;
 
     @Override
-    public DownloadResult download(Shortcode shortcode) {
+    public DownloadOutcome download(Shortcode shortcode) {
 
         try {
 
@@ -40,7 +40,7 @@ public class YtDlpVideoDownloader implements VideoDownloader {
         } catch (IOException ex) {
 
             log.error("Nie działa yt-dlp albo zapis na dysk", ex);
-            return new Misconfigured("Nie działa yt-dlp albo zapis na dysk: " + ex.getMessage());
+            return new Outage("Nie działa yt-dlp albo zapis na dysk: " + ex.getMessage());
         } catch (InterruptedException ex) {
 
             Thread.currentThread().interrupt();
@@ -53,7 +53,7 @@ public class YtDlpVideoDownloader implements VideoDownloader {
         }
     }
 
-    private DownloadResult runYtDlp(Shortcode shortcode) throws IOException, InterruptedException {
+    private DownloadOutcome runYtDlp(Shortcode shortcode) throws IOException, InterruptedException {
 
         Path workDirectory = videoStorage.prepareWorkDirectory();
         List<String> command = commandFactory.download(shortcode, workDirectory);
@@ -67,7 +67,7 @@ public class YtDlpVideoDownloader implements VideoDownloader {
         return checkAndStore(shortcode, video, output);
     }
 
-    private DownloadResult checkAndStore(Shortcode shortcode, Path video, ProcessOutput output)
+    private DownloadOutcome checkAndStore(Shortcode shortcode, Path video, ProcessOutput output)
         throws IOException, InterruptedException {
 
         // przy za dużym pliku yt-dlp kończy się kodem 0 i niczego nie zapisuje

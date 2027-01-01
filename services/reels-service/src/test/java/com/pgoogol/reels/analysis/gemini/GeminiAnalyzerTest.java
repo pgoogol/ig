@@ -8,10 +8,10 @@ import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 import com.pgoogol.reels.domain.analysis.AnalysisOutcome;
 import com.pgoogol.reels.domain.analysis.AnalysisOutcome.Analyzed;
-import com.pgoogol.reels.domain.analysis.AnalysisOutcome.ServiceUnavailable;
+import com.pgoogol.reels.domain.analysis.AnalysisOutcome.Outage;
 import com.pgoogol.reels.domain.analysis.AnalysisOutcome.Transient;
 import com.pgoogol.reels.domain.analysis.AnalysisRequest;
-import com.pgoogol.reels.domain.analysis.AnalysisResult;
+import com.pgoogol.reels.domain.analysis.Note;
 import com.pgoogol.reels.domain.analysis.NoteSection;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -71,9 +71,9 @@ class GeminiAnalyzerTest {
         // then
         NoteSection plan = new NoteSection("Plan dnia", true, List.of("Wjedź kolejką o 8:00."));
         NoteSection costs = new NoteSection("Koszty", false, List.of("parking: 40 zł"));
-        AnalysisResult result = new AnalysisResult("Podróże", "Tatry w jeden dzień",
+        Note note = new Note("Podróże", "Tatry w jeden dzień",
             "Łatwa trasa.", List.of(plan, costs), List.of("cena biletu"), List.of("góry"));
-        assertThat(outcome).isEqualTo(new Analyzed(result, "gemini-test", "v1"));
+        assertThat(outcome).isEqualTo(new Analyzed(note, "gemini-test", "v1"));
         GEMINI.verifyVideoDeleted();
     }
 
@@ -125,14 +125,14 @@ class GeminiAnalyzerTest {
         "403, permission_denied, Permission denied on the service",
         "404, not_found, Model 'gemini-test' not found"
     })
-    void analyze_whenEveryReelWouldBeRefused_returnsServiceUnavailable(int status, String code,
+    void analyze_whenEveryReelWouldBeRefused_returnsOutage(int status, String code,
                                                                        String message) {
 
         // given
         GEMINI.refuses(status, code, message);
 
         // when / then
-        assertThat(analyzer.analyze(REQUEST)).isInstanceOf(ServiceUnavailable.class);
+        assertThat(analyzer.analyze(REQUEST)).isInstanceOf(Outage.class);
         GEMINI.verifyVideoDeleted();
     }
 
@@ -158,7 +158,7 @@ class GeminiAnalyzerTest {
 
     @Test
     @DisplayName("zły klucz widać już przy wysyłaniu filmu")
-    void analyze_whenKeyIsInvalid_returnsServiceUnavailable() {
+    void analyze_whenKeyIsInvalid_returnsOutage() {
 
         // given
         GEMINI.refusesVideo(400, """
@@ -167,19 +167,19 @@ class GeminiAnalyzerTest {
                           "reason": "API_KEY_INVALID"}]}}""");
 
         // when / then
-        assertThat(analyzer.analyze(REQUEST)).isInstanceOf(ServiceUnavailable.class);
+        assertThat(analyzer.analyze(REQUEST)).isInstanceOf(Outage.class);
     }
 
     @Test
     @DisplayName("brak sieci to nie wina rolki")
-    void analyze_whenGeminiIsOffline_returnsServiceUnavailable() throws Exception {
+    void analyze_whenGeminiIsOffline_returnsOutage() throws Exception {
 
         // given
         GeminiAnalyzer offline = analyzerFor("http://localhost:1", Duration.ofSeconds(10));
 
         // when / then
         assertThat(offline.analyze(REQUEST))
-            .isEqualTo(new ServiceUnavailable("Brak połączenia z Gemini"));
+            .isEqualTo(new Outage("Brak połączenia z Gemini"));
     }
 
     @Test

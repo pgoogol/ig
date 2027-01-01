@@ -7,11 +7,11 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.when;
 
-import com.pgoogol.reels.domain.download.DownloadResult;
-import com.pgoogol.reels.domain.download.DownloadResult.Downloaded;
-import com.pgoogol.reels.domain.download.DownloadResult.Misconfigured;
-import com.pgoogol.reels.domain.download.DownloadResult.Transient;
-import com.pgoogol.reels.domain.download.DownloadResult.Unavailable;
+import com.pgoogol.reels.domain.download.DownloadOutcome;
+import com.pgoogol.reels.domain.download.DownloadOutcome.Downloaded;
+import com.pgoogol.reels.domain.download.DownloadOutcome.Outage;
+import com.pgoogol.reels.domain.download.DownloadOutcome.Transient;
+import com.pgoogol.reels.domain.download.DownloadOutcome.Unavailable;
 import com.pgoogol.reels.domain.ingest.Shortcode;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -64,10 +64,10 @@ class YtDlpVideoDownloaderTest {
         whenFfprobeRuns().thenReturn(succeeded("41.767\n"));
 
         // when
-        DownloadResult result = downloader.download(SHORTCODE);
+        DownloadOutcome outcome = downloader.download(SHORTCODE);
 
         // then
-        assertThat(result).isEqualTo(new Downloaded("DehZj9wggt0.mp4", Optional.of("natgeo"),
+        assertThat(outcome).isEqualTo(new Downloaded("DehZj9wggt0.mp4", Optional.of("natgeo"),
             Optional.of("Wilki 🐺"), Duration.ofMillis(41_767)));
         assertThat(directory).isDirectoryContaining("glob:**/DehZj9wggt0.mp4");
     }
@@ -81,10 +81,10 @@ class YtDlpVideoDownloaderTest {
         whenFfprobeRuns().thenReturn(succeeded("5"));
 
         // when
-        DownloadResult result = downloader.download(SHORTCODE);
+        DownloadOutcome outcome = downloader.download(SHORTCODE);
 
         // then
-        assertThat(result).isEqualTo(new Downloaded("DehZj9wggt0.mp4", Optional.empty(),
+        assertThat(outcome).isEqualTo(new Downloaded("DehZj9wggt0.mp4", Optional.empty(),
             Optional.empty(), Duration.ofSeconds(5)));
     }
 
@@ -100,10 +100,10 @@ class YtDlpVideoDownloaderTest {
         });
 
         // when
-        DownloadResult result = downloader.download(SHORTCODE);
+        DownloadOutcome outcome = downloader.download(SHORTCODE);
 
         // then
-        assertThat(result).isInstanceOf(Transient.class);
+        assertThat(outcome).isInstanceOf(Transient.class);
         assertThat(directory).isDirectoryNotContaining("glob:**.mp4*");
     }
 
@@ -128,10 +128,10 @@ class YtDlpVideoDownloaderTest {
         whenFfprobeRuns().thenReturn(new ProcessOutput(1, "", "Invalid data found", false));
 
         // when
-        DownloadResult result = downloader.download(SHORTCODE);
+        DownloadOutcome outcome = downloader.download(SHORTCODE);
 
         // then
-        assertThat(result).isInstanceOf(Transient.class);
+        assertThat(outcome).isInstanceOf(Transient.class);
         assertThat(directory).isDirectoryNotContaining("glob:**.mp4");
     }
 
@@ -145,21 +145,21 @@ class YtDlpVideoDownloaderTest {
         whenYtDlpRuns().thenReturn(succeeded(""));
 
         // when
-        DownloadResult result = downloader.download(SHORTCODE);
+        DownloadOutcome outcome = downloader.download(SHORTCODE);
 
         // then
-        assertThat(result).isInstanceOf(Unavailable.class);
+        assertThat(outcome).isInstanceOf(Unavailable.class);
     }
 
     @Test
     @DisplayName("brak yt-dlp to wina otoczenia, nie rolki")
-    void download_whenProgramCannotStart_returnsMisconfigured() throws Exception {
+    void download_whenProgramCannotStart_returnsOutage() throws Exception {
 
         // given
         whenYtDlpRuns().thenThrow(new IOException("Cannot run program \"yt-dlp\""));
 
         // when / then
-        assertThat(downloader.download(SHORTCODE)).isInstanceOf(Misconfigured.class);
+        assertThat(downloader.download(SHORTCODE)).isInstanceOf(Outage.class);
     }
 
     @Test

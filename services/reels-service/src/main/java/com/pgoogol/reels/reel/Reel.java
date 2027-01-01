@@ -1,7 +1,7 @@
 package com.pgoogol.reels.reel;
 
 import com.pgoogol.reels.domain.analysis.AnalysisOutcome.Analyzed;
-import com.pgoogol.reels.domain.download.DownloadResult.Downloaded;
+import com.pgoogol.reels.domain.download.DownloadOutcome.Downloaded;
 import com.pgoogol.reels.domain.model.ReelSource;
 import com.pgoogol.reels.domain.model.ReelStatus;
 import com.pgoogol.reels.domain.model.WorkerStep;

@@ -151,7 +151,7 @@ class ReelApiTest {
 
         // given
         reel("some-reel").status(ReelStatus.ANALYZING).insert(jdbcClient);
-        outcomeService.save(new Shortcode("some-reel"), AnalysisFixtures.note());
+        outcomeService.save(new Shortcode("some-reel"), AnalysisFixtures.analyzed());
 
         // when / then
         mockMvc.perform(authorized(get(REELS).param("q", "zelazne")))
@@ -207,7 +207,7 @@ class ReelApiTest {
 
         // given
         reel("some-reel").status(ReelStatus.ANALYZING).insert(jdbcClient);
-        outcomeService.save(new Shortcode("some-reel"), AnalysisFixtures.note());
+        outcomeService.save(new Shortcode("some-reel"), AnalysisFixtures.analyzed());
 
         // when / then
         mockMvc.perform(authorized(get(REELS + "/some-reel/markdown")))

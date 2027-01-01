@@ -1,10 +1,10 @@
 package com.pgoogol.reels.download;
 
-import com.pgoogol.reels.domain.download.DownloadResult;
-import com.pgoogol.reels.domain.download.DownloadResult.Downloaded;
-import com.pgoogol.reels.domain.download.DownloadResult.Misconfigured;
-import com.pgoogol.reels.domain.download.DownloadResult.Transient;
-import com.pgoogol.reels.domain.download.DownloadResult.Unavailable;
+import com.pgoogol.reels.domain.download.DownloadOutcome;
+import com.pgoogol.reels.domain.download.DownloadOutcome.Downloaded;
+import com.pgoogol.reels.domain.download.DownloadOutcome.Outage;
+import com.pgoogol.reels.domain.download.DownloadOutcome.Transient;
+import com.pgoogol.reels.domain.download.DownloadOutcome.Unavailable;
 import com.pgoogol.reels.domain.ingest.Shortcode;
 import com.pgoogol.reels.domain.model.ReelStatus;
 import com.pgoogol.reels.domain.model.WorkerStep;
@@ -32,11 +32,11 @@ public class DownloadOutcomeService {
     private final Clock clock;
 
     @Transactional
-    public void save(Shortcode shortcode, DownloadResult result) {
+    public void save(Shortcode shortcode, DownloadOutcome outcome) {
 
         Reel reel = reelRepository.lockByShortcode(shortcode.value()).orElseThrow();
         Instant now = clock.instant();
-        switch (result) {
+        switch (outcome) {
 
             case Downloaded video -> {
 
@@ -45,7 +45,7 @@ public class DownloadOutcomeService {
             }
             case Unavailable(String reason) -> reel.fail(reason, now);
             case Transient(String reason) -> retryLater(reel, reason);
-            case Misconfigured(String reason) -> {
+            case Outage(String reason) -> {
 
                 reel.returnToQueue(WorkerStep.DOWNLOAD, reason, now);
                 reelQueue.pause(WorkerStep.DOWNLOAD, reason);

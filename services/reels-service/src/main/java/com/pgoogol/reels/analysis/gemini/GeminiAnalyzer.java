@@ -4,7 +4,7 @@ import com.pgoogol.reels.domain.analysis.AnalysisOutcome;
 import com.pgoogol.reels.domain.analysis.AnalysisOutcome.Analyzed;
 import com.pgoogol.reels.domain.analysis.AnalysisOutcome.Transient;
 import com.pgoogol.reels.domain.analysis.AnalysisRequest;
-import com.pgoogol.reels.domain.analysis.AnalysisResult;
+import com.pgoogol.reels.domain.analysis.Note;
 import com.pgoogol.reels.domain.port.ContentAnalyzer;
 import java.nio.file.Path;
 import java.util.Optional;
@@ -63,7 +63,7 @@ public class GeminiAnalyzer implements ContentAnalyzer {
 
             return new Transient("Gemini nie dało odpowiedzi");
         }
-        AnalysisResult result = jsonMapper.readValue(answer.get(), AnalysisResult.class);
-        return new Analyzed(result, properties.model(), properties.promptVersion());
+        Note note = jsonMapper.readValue(answer.get(), Note.class);
+        return new Analyzed(note, properties.model(), properties.promptVersion());
     }
 }

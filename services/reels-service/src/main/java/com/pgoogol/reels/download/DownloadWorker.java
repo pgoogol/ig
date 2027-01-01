@@ -1,6 +1,6 @@
 package com.pgoogol.reels.download;
 
-import com.pgoogol.reels.domain.download.DownloadResult;
+import com.pgoogol.reels.domain.download.DownloadOutcome;
 import com.pgoogol.reels.domain.ingest.Shortcode;
 import com.pgoogol.reels.domain.model.WorkerStep;
 import com.pgoogol.reels.domain.port.VideoDownloader;
@@ -30,7 +30,7 @@ public class DownloadWorker {
     private void download(Reel reel) {
 
         Shortcode shortcode = new Shortcode(reel.getShortcode());
-        DownloadResult result = videoDownloader.download(shortcode);
-        outcomeService.save(shortcode, result);
+        DownloadOutcome outcome = videoDownloader.download(shortcode);
+        outcomeService.save(shortcode, outcome);
     }
 }

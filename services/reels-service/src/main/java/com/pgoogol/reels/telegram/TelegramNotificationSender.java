@@ -1,6 +1,6 @@
 package com.pgoogol.reels.telegram;
 
-import com.pgoogol.reels.domain.analysis.AnalysisResult;
+import com.pgoogol.reels.domain.analysis.Note;
 import com.pgoogol.reels.domain.ingest.Shortcode;
 import com.pgoogol.reels.domain.model.WorkerStep;
 import com.pgoogol.reels.domain.notification.Notification;
@@ -41,7 +41,7 @@ public class TelegramNotificationSender implements NotificationSender {
 
         return switch (notification) {
 
-            case NoteReady(Shortcode shortcode, AnalysisResult note) -> sendNote(shortcode, note);
+            case NoteReady(Shortcode shortcode, Note note) -> sendNote(shortcode, note);
             case ReelFailed(Shortcode shortcode, String reason) -> {
 
                 String text = REEL_FAILED.formatted(shortcode.url(), reason);
@@ -61,7 +61,7 @@ public class TelegramNotificationSender implements NotificationSender {
     }
 
     /** Przerwana wysyłka zaczyna się od nowa, więc początek notatki może przyjść dwa razy. */
-    private boolean sendNote(Shortcode shortcode, AnalysisResult note) {
+    private boolean sendNote(Shortcode shortcode, Note note) {
 
         List<String> messages = noteFormatter.format(note, shortcode);
         String markdown = markdownFormatter.format(note, shortcode);

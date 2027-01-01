@@ -8,11 +8,11 @@ import org.mapstruct.Mapping;
 public interface ReelApiMapper {
 
     @Mapping(target = "contentType", source = "analysis.contentType")
-    @Mapping(target = "title", source = "analysis.result.title")
-    @Mapping(target = "summary", source = "analysis.result.summary")
+    @Mapping(target = "title", source = "analysis.note.title")
+    @Mapping(target = "summary", source = "analysis.note.summary")
     ReelSummaryResponse toSummary(Reel reel);
 
     @Mapping(target = "contentType", source = "analysis.contentType")
-    @Mapping(target = "note", source = "analysis.result")
+    @Mapping(target = "note", source = "analysis.note")
     ReelResponse toResponse(Reel reel);
 }

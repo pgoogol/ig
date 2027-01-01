@@ -2,7 +2,7 @@ package com.pgoogol.reels.analysis.gemini;
 
 import com.google.genai.errors.ApiException;
 import com.pgoogol.reels.domain.analysis.AnalysisOutcome;
-import com.pgoogol.reels.domain.analysis.AnalysisOutcome.ServiceUnavailable;
+import com.pgoogol.reels.domain.analysis.AnalysisOutcome.Outage;
 import com.pgoogol.reels.domain.analysis.AnalysisOutcome.Transient;
 import java.net.ConnectException;
 import java.net.NoRouteToHostException;
@@ -47,18 +47,18 @@ public class GeminiErrorClassifier {
         String message = refusal.message();
         if (message.contains(DAILY_LIMIT)) {
 
-            return new ServiceUnavailable("Wyczerpany dzienny limit Gemini");
+            return new Outage("Wyczerpany dzienny limit Gemini");
         }
         boolean overloaded = refusal.code() == OVERLOADED;
         if (overloaded) {
 
-            return new ServiceUnavailable("Gemini jest przeciążone");
+            return new Outage("Gemini jest przeciążone");
         }
         boolean invalidKey = message.contains(INVALID_KEY);
         boolean badSettings = invalidKey || REFUSED_STATUSES.contains(refusal.code());
         if (badSettings) {
 
-            return new ServiceUnavailable("Gemini odrzuca klucz albo model: " + message);
+            return new Outage("Gemini odrzuca klucz albo model: " + message);
         }
         return new Transient("Błąd Gemini %d: %s".formatted(refusal.code(), message));
     }
@@ -68,7 +68,7 @@ public class GeminiErrorClassifier {
         return switch (ex.getCause()) {
 
             case UnknownHostException _, ConnectException _, NoRouteToHostException _ ->
-                new ServiceUnavailable("Brak połączenia z Gemini");
+                new Outage("Brak połączenia z Gemini");
             case SocketTimeoutException _ -> new Transient("Gemini nie odpowiedziało na czas");
             case null, default -> new Transient("Analiza się nie udała: " + ex.getMessage());
         };

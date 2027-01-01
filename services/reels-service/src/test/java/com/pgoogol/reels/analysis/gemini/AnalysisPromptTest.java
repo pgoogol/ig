@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertAll;
 
-import com.pgoogol.reels.domain.analysis.AnalysisResult;
+import com.pgoogol.reels.domain.analysis.Note;
 import com.pgoogol.reels.domain.analysis.NoteSection;
 import java.io.IOException;
 import java.lang.reflect.RecordComponent;
@@ -34,7 +34,7 @@ class AnalysisPromptTest {
         // then
         JsonNode section = schema.at("/properties/sections/items");
         assertAll(
-            () -> assertSchemaDescribes(schema, AnalysisResult.class),
+            () -> assertSchemaDescribes(schema, Note.class),
             () -> assertSchemaDescribes(section, NoteSection.class));
     }
 

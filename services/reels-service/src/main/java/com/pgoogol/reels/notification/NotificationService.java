@@ -70,7 +70,7 @@ public class NotificationService {
             return new ReelFailed(shortcode, reel.getLastError());
         }
         ReelAnalysis analysis = reel.getAnalysis();
-        return new NoteReady(shortcode, analysis.getResult());
+        return new NoteReady(shortcode, analysis.getNote());
     }
 
     @Transactional

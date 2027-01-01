@@ -10,10 +10,10 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.pgoogol.reels.IntegrationTest;
-import com.pgoogol.reels.domain.download.DownloadResult;
-import com.pgoogol.reels.domain.download.DownloadResult.Downloaded;
-import com.pgoogol.reels.domain.download.DownloadResult.Misconfigured;
-import com.pgoogol.reels.domain.download.DownloadResult.Transient;
+import com.pgoogol.reels.domain.download.DownloadOutcome;
+import com.pgoogol.reels.domain.download.DownloadOutcome.Downloaded;
+import com.pgoogol.reels.domain.download.DownloadOutcome.Outage;
+import com.pgoogol.reels.domain.download.DownloadOutcome.Transient;
 import com.pgoogol.reels.domain.ingest.Shortcode;
 import com.pgoogol.reels.domain.model.ReelStatus;
 import com.pgoogol.reels.domain.port.VideoDownloader;
@@ -33,9 +33,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 @IntegrationTest
 class DownloadWorkerTest {
 
-    private static final DownloadResult VIDEO = new Downloaded("film.mp4", Optional.empty(),
+    private static final DownloadOutcome VIDEO = new Downloaded("film.mp4", Optional.empty(),
         Optional.empty(), Duration.ofSeconds(30));
-    private static final DownloadResult SILENCE = new Transient("cisza");
+    private static final DownloadOutcome SILENCE = new Transient("cisza");
 
     @Autowired
     private DownloadWorker downloadWorker;
@@ -114,7 +114,7 @@ class DownloadWorkerTest {
 
         // given
         reelsWait(2);
-        when(videoDownloader.download(any())).thenReturn(new Misconfigured("brak sieci"));
+        when(videoDownloader.download(any())).thenReturn(new Outage("brak sieci"));
 
         // when
         runTimes(2);

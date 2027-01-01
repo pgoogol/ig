@@ -2,7 +2,7 @@ package com.pgoogol.reels.domain.render;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.pgoogol.reels.domain.analysis.AnalysisResult;
+import com.pgoogol.reels.domain.analysis.Note;
 import com.pgoogol.reels.domain.analysis.NoteSection;
 import com.pgoogol.reels.domain.ingest.Shortcode;
 import java.util.List;
@@ -24,10 +24,10 @@ class MarkdownFormatterTest {
             List.of("Morskie Oko: 9 km od parkingu", "Kuźnice: dolna stacja kolejki"));
         NoteSection plan = new NoteSection("Plan dnia", true,
             List.of("Wjedź kolejką o 8:00.", "Zejdź przez Halę Gąsienicową."));
-        AnalysisResult result = note(List.of(places, plan), List.of("cena biletu na kolejkę"));
+        Note note = note(List.of(places, plan), List.of("cena biletu na kolejkę"));
 
         // when
-        String markdown = formatter.format(result, SHORTCODE);
+        String markdown = formatter.format(note, SHORTCODE);
 
         // then
         assertThat(markdown).isEqualTo("""
@@ -59,10 +59,10 @@ class MarkdownFormatterTest {
 
         // given
         NoteSection empty = new NoteSection("Miejsca", false, List.of());
-        AnalysisResult result = note(List.of(empty), List.of());
+        Note note = note(List.of(empty), List.of());
 
         // when
-        String markdown = formatter.format(result, SHORTCODE);
+        String markdown = formatter.format(note, SHORTCODE);
 
         // then
         assertThat(markdown).isEqualTo("""
@@ -74,9 +74,9 @@ class MarkdownFormatterTest {
             """);
     }
 
-    private static AnalysisResult note(List<NoteSection> sections, List<String> missingInfo) {
+    private static Note note(List<NoteSection> sections, List<String> missingInfo) {
 
-        return new AnalysisResult("Podróże", "Tatry w jeden dzień",
+        return new Note("Podróże", "Tatry w jeden dzień",
             "Trasa dla początkujących, około 6 godzin.", sections, missingInfo,
             List.of("tatry", "góry"));
     }

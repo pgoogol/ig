@@ -2,7 +2,7 @@ package com.pgoogol.reels.analysis;
 
 import com.pgoogol.reels.domain.analysis.AnalysisOutcome;
 import com.pgoogol.reels.domain.analysis.AnalysisOutcome.Analyzed;
-import com.pgoogol.reels.domain.analysis.AnalysisOutcome.ServiceUnavailable;
+import com.pgoogol.reels.domain.analysis.AnalysisOutcome.Outage;
 import com.pgoogol.reels.domain.analysis.AnalysisOutcome.Transient;
 import com.pgoogol.reels.domain.ingest.Shortcode;
 import com.pgoogol.reels.domain.model.WorkerStep;
@@ -40,7 +40,7 @@ public class AnalysisOutcomeService {
             }
             case Transient(String reason) ->
                 reelQueue.retryLater(reel, WorkerStep.ANALYSIS, reason);
-            case ServiceUnavailable(String reason) -> {
+            case Outage(String reason) -> {
 
                 reel.returnToQueue(WorkerStep.ANALYSIS, reason, now);
                 reelQueue.pause(WorkerStep.ANALYSIS, reason);

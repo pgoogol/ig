@@ -11,11 +11,11 @@ import java.util.stream.Stream;
  * @param type        czym jest materiał, np. Przepis albo Podróże; nazwę nadaje model
  * @param missingInfo czego rolka nie podaje, np. ilości sosu albo ceny biletu
  */
-public record AnalysisResult(String type, String title, String summary,
+public record Note(String type, String title, String summary,
                              List<NoteSection> sections, List<String> missingInfo,
                              List<String> tags) {
 
-    public AnalysisResult {
+    public Note {
 
         Objects.requireNonNull(type, "type");
         Objects.requireNonNull(title, "title");
