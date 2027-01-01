@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** Komunikaty z yt-dlp 2026.12.12, zebrane z uruchomień albo z jego kodu. */
 class YtDlpErrorClassifierTest {
@@ -100,6 +101,25 @@ class YtDlpErrorClassifierTest {
         // then
         assertThat(result).isEqualTo(new Transient("""
             Pobieranie się nie udało: Unable to download webpage: HTTP Error 502: Bad Gateway"""));
+    }
+
+    @ParameterizedTest
+    @DisplayName("ten sam błąd daje ten sam powód, choć za każdym razem trwał inaczej")
+    @ValueSource(strings = {
+        "curl: (7) Failed to connect to www.instagram.com:443 after %d ms: Could not connect.",
+        "curl: (28) Operation timed out after %d milliseconds with 0 bytes received."
+    })
+    void classify_whenOnlyDurationDiffers_returnsSameReason(String message) {
+
+        // given
+        String error = "ERROR: [Instagram] DehZj9wggt0: " + message;
+
+        // when
+        DownloadResult first = classifier.classify(failed(error.formatted(16)));
+        DownloadResult second = classifier.classify(failed(error.formatted(2043)));
+
+        // then
+        assertThat(first).isEqualTo(second);
     }
 
     @Test

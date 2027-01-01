@@ -8,8 +8,10 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.pgoogol.reels.IntegrationTest;
+import com.pgoogol.reels.domain.analysis.AnalysisOutcome.Analyzed;
 import com.pgoogol.reels.domain.analysis.AnalysisOutcome.ServiceUnavailable;
 import com.pgoogol.reels.domain.analysis.AnalysisRequest;
+import com.pgoogol.reels.domain.analysis.AnalysisResult;
 import com.pgoogol.reels.domain.model.ReelStatus;
 import com.pgoogol.reels.domain.model.WorkerStep;
 import com.pgoogol.reels.domain.port.ContentAnalyzer;
@@ -111,6 +113,26 @@ class AnalysisWorkerTest {
 
         // then
         assertThat(statusOf("some-reel")).isEqualTo(ReelStatus.ANALYZED);
+    }
+
+    @Test
+    @DisplayName("notatka, której baza nie przyjmie, zużywa próbę i nie pyta Gemini bez końca")
+    void analyzeNext_whenDatabaseRefusesNote_usesAttempt() {
+
+        // given
+        reel("some-reel").status(ReelStatus.DOWNLOADED).insert(jdbcClient);
+        AnalysisResult broken = new AnalysisResult("Przepis", "Sernik", "Piecz w 180 \u0000b0C.",
+            List.of(), List.of(), List.of(), 0.9);
+        when(contentAnalyzer.analyze(any())).thenReturn(new Analyzed(broken, "gemini-test", "v1"));
+
+        // when
+        analysisWorker.analyzeNext();
+
+        // then
+        Reel reel = reelRepository.findByShortcode("some-reel").orElseThrow();
+        assertThat(reel.getStatus()).isEqualTo(ReelStatus.DOWNLOADED);
+        assertThat(reel.getAttempts()).isEqualTo(1);
+        assertThat(reel.getLastError()).isEqualTo("Baza nie przyjęła notatki");
     }
 
     private ReelStatus statusOf(String shortcode) {
