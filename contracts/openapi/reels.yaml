@@ -460,11 +460,15 @@ components:
         shortcode: { type: [string, 'null'] }
         outcome:
           type: string
+          description: |
+            Stan rolki po przyjęciu linku. `QUEUED` czeka na pobranie, także gdy stała już w
+            kolejce. `IN_PROGRESS` jest pobrana albo jakiś krok właśnie nad nią pracuje.
           enum: [QUEUED, IN_PROGRESS, ALREADY_ANALYZED, INVALID_LINK]
         position:
           type: [integer, 'null']
           format: int64
-          description: Miejsce w kolejce, tylko dla `QUEUED`
+          description: |
+            Miejsce w kolejce, tylko dla `QUEUED`. Rolki odłożone na później się nie liczą
 
     ImportRequest:
       type: object

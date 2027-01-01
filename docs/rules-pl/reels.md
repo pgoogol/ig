@@ -122,6 +122,8 @@ kieruj go na zwykły projekt, bo tam leżą prawdziwe notatki.
   bajt.
 - Import dodaje tylko rolki, których serwis nie zna. Pozostałych nie rusza, także nieudanych,
   bo inaczej każdy import przywracałby wszystkie usunięte.
+- `source` mówi, skąd rolka przyszła, i nigdy się nie zmienia. `backlog` mówi, że nikt na nią nie
+  czeka, więc idzie ostatnia i liczy się do dziennego limitu. Przestaje, gdy ktoś wyśle jej link.
 - `daily-import-limit` działa przy pobieraniu, a przez nie obejmuje też analizę. Nowe linki
   korzystają z tej samej puli Gemini, więc trzymaj limit poniżej niej.
 
@@ -169,6 +171,9 @@ kieruj go na zwykły projekt, bo tam leżą prawdziwe notatki.
   do instrukcji.
 - W schemacie każde pole jest wymagane. Brak wartości to `null`, a nie brak pola. Nazwy
   pól są takie jak w rekordach z `reels-domain`.
+- Pole usunięte z `Note` albo przemianowane musi się zmienić także w zapisanych notatkach,
+  w migracji. Hibernate nie odczyta notatki z polem, którego nie zna, a testy zaczynają od
+  pustej bazy, więc zostają zielone. Wypróbuj aktualizację na bazie ze starymi notatkami.
 - Każde pytanie kasuje swój film z serwerów Google, także po błędzie, i ustawia
   `store=false`.
 - SDK robi jedną próbę, a ponawia tylko kolejka. Odrzucone zapytanie też zużywa dzienny
@@ -185,8 +190,8 @@ kieruj go na zwykły projekt, bo tam leżą prawdziwe notatki.
 ## Rozmowa z Telegramem
 
 - Bot rozmawia z jednym czatem, `TELEGRAM_CHAT_ID`. Pozostałych pomija bez odpowiedzi.
-- Naraz może działać jedna kopia. Przy dwóch Telegram odmawia im na zmianę kodem `409`.
-  Zatrzymaj aplikację w Compose, zanim uruchomisz ją na hoście.
+- Naraz może działać jedna kopia. Przy dwóch Telegram odmawia im na zmianę kodem `409`, a one
+  zabierają sobie rolki. Zatrzymaj aplikację w Compose, zanim uruchomisz ją na hoście.
 - Bot API wołaj wprost przez `RestClient` i czytaj tylko te pola, których używamy.
   Biblioteka `telegrambots` czyta całe wiadomości i zatrzymuje ją jeden nowy rodzaj treści.
 - Wiadomość odrzucona kodem `400` albo `403` jest załatwiona, bo następna próba skończyłaby
@@ -211,17 +216,21 @@ kieruj go na zwykły projekt, bo tam leżą prawdziwe notatki.
 - Worker ma trzy kroki i żadnych własnych reguł: bierze rolkę, woła port, zapisuje
   wynik. O tym, co dzieje się po niepowodzeniu, decyduje serwis zapisujący wynik.
 - **Jeden typ wyniku na jedną reakcję.** Przyczyny, które kończą się tak samo, mają
-  wspólny typ i różnią się tylko polem `reason`.
-- Jeden harmonogram ponowień na worker i jedna długość przerwy dla wszystkich. Stosuje je
-  `ReelQueue`, więc serwis zapisujący wynik wybiera tylko reakcję. Następne dodaj dopiero
-  wtedy, gdy pierwsze zawiodą na prawdziwych rolkach.
+  wspólny typ i różnią się tylko polem `reason`. Ta sama reakcja nazywa się w obu krokach
+  tak samo.
+- Jeden harmonogram ponowień na krok, w `WorkerStep`, i jedna długość przerwy dla wszystkich.
+  Stosuje je `ReelQueue`, więc serwis zapisujący wynik wybiera tylko reakcję. Następne dodaj
+  dopiero wtedy, gdy pierwsze zawiodą na prawdziwych rolkach.
 - Żadne niepowodzenie nie może trzymać jednej rolki na początku kolejki bez końca. Rolka
   wraca bez straty próby tylko wtedy, gdy przyczyna leży poza nią: sieć, proxy, dysk,
   ustawienia, dzienny limit, przeciążenie usługi.
-- Wynik, którego baza nie przyjmie, to też nieudana próba. Model wstawia czasem do notatki
-  `\u0000`, a PostgreSQL go nie przyjmuje. Bez tej reguły rolka pytałaby Gemini bez końca.
+- **Krok, który nie zostawił wyniku, to też nieudana próba**, wszystko jedno, czy przerwał go
+  restart, awaria bazy czy notatka, której baza nie przyjęła. Krok ma jednego workera, a ten
+  zapisuje jedną rolkę, zanim weźmie następną. Rolka, która jest wtedy nadal w toku, została
+  więc przerwana. Nie dokładaj drugiego sposobu na to samo.
 - Zanim zaczniesz pamiętać listę w aplikacji, zapytaj tabelę. Trzy ostatnie pobrania
-  pokazują, czy Instagram nas blokuje, także po restarcie.
+  pokazują, czy Instagram nas blokuje, także po restarcie. Patrz na stan rolki, a nie na porę
+  następnej próby, bo tę ustawia też analiza.
 - Wszystkie metody `@Scheduled` korzystają z `taskScheduler`. Jego pula musi być większa
   niż liczba zadań, inaczej długie pobieranie zatrzyma pozostałe.
 

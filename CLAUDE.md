@@ -6,7 +6,7 @@ rozszerzeniem Chrome. yt-dlp pobiera wideo, Gemini je analizuje, wynik wraca do 
 i do widoku webowego.
 
 Plan z podziałem na etapy: [`docs/plans/PLAN.md`](docs/plans/PLAN.md). Jeden etap
-to jedna gałąź i jeden PR.
+to jedna gałąź i jeden PR. Jak rolka przechodzi przez serwis dzisiaj, mówi tam „Droga rolki".
 
 ## Struktura
 

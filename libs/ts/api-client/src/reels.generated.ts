@@ -341,9 +341,15 @@ export interface SubmitItemResponse {
    */
   url: string
   shortcode?: string | null
+  /**
+   * Stan rolki po przyjęciu linku. `QUEUED` czeka na pobranie, także gdy stała już w
+   * kolejce. `IN_PROGRESS` jest pobrana albo jakiś krok właśnie nad nią pracuje.
+   *
+   */
   outcome: 'QUEUED' | 'IN_PROGRESS' | 'ALREADY_ANALYZED' | 'INVALID_LINK'
   /**
-   * Miejsce w kolejce, tylko dla `QUEUED`
+   * Miejsce w kolejce, tylko dla `QUEUED`. Rolki odłożone na później się nie liczą
+   *
    */
   position?: number | null
 }
