@@ -12,7 +12,8 @@ import org.jspecify.annotations.Nullable;
  * @param words słowa z notatki, opisu, autora albo tagów
  */
 public record ReelSearch(String words, @Nullable String type, @Nullable String collection,
-                         @Nullable List<ReelStatus> statuses, @Nullable ReelSource source) {
+                         @Nullable List<ReelStatus> statuses, @Nullable ReelSource source,
+                         ReelOrder order) {
 
     public ReelSearch {
 

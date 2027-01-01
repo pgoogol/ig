@@ -12,6 +12,12 @@ export type ReelStatus = 'NEW' | 'DOWNLOADING' | 'DOWNLOADED' | 'ANALYZING' | 'A
  *
  */
 export type ReelSource = 'TELEGRAM' | 'META_EXPORT' | 'CHROME_EXT' | 'API'
+/**
+ * `NEWEST` zaczyna od najnowszej. `QUEUE` układa rolki tak, jak przechodzą przez kolejkę:
+ * od najstarszej, a zaległe z importu na końcu.
+ *
+ */
+export type ReelOrder = 'NEWEST' | 'QUEUE'
 
 export interface paths {
   '/reels/api/v1/session': {
@@ -49,7 +55,7 @@ export interface paths {
       cookie?: never
     }
     /**
-     * Lista rolek, od najnowszej
+     * Lista rolek
      */
     get: operations['listReels']
     put?: never
@@ -57,7 +63,9 @@ export interface paths {
      * Dodaje rolki do kolejki
      *
      * Każdy link dostaje osobny wynik, w tej samej kolejności co w żądaniu.
-     * Zły link nie odrzuca pozostałych. Nieudana rolka wysłana jeszcze raz zaczyna od zera.
+     * Zły link nie odrzuca pozostałych. Nieudana rolka wysłana jeszcze raz zaczyna od zera, ale
+     * filmu, który serwis już ma, nie pobiera drugi raz. Ta, która czeka na następną próbę,
+     * dostaje ją od razu.
      */
     post: operations['submitReels']
     delete?: never
@@ -194,6 +202,7 @@ export interface components {
     LoginRequest: LoginRequest
     ReelStatus: ReelStatus
     ReelSource: ReelSource
+    ReelOrder: ReelOrder
     SubmitReelsRequest: SubmitReelsRequest
     SubmitReelsResponse: SubmitReelsResponse
     SubmitItemResponse: SubmitItemResponse
@@ -586,6 +595,10 @@ export interface operations {
          */
         status?: ReelStatus[]
         source?: ReelSource
+        /**
+         * Domyślnie od najnowszej
+         */
+        order?: ReelOrder
         /**
          * @default 0
          */

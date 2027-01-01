@@ -4,11 +4,14 @@ import com.pgoogol.reels.domain.ingest.Shortcode;
 import com.pgoogol.reels.domain.ingest.SubmitResult;
 import com.pgoogol.reels.domain.model.ReelSource;
 import com.pgoogol.reels.domain.model.ReelStatus;
+import com.pgoogol.reels.domain.model.WorkerStep;
 import com.pgoogol.reels.reel.Reel;
 import com.pgoogol.reels.reel.ReelRepository;
+import com.pgoogol.reels.reel.VideoLibrary;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
@@ -24,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ReelIngestService {
 
     private final ReelRepository reelRepository;
+    private final VideoLibrary videoLibrary;
     private final Clock clock;
 
     @Transactional
@@ -48,22 +52,36 @@ public class ReelIngestService {
             }
             case FAILED -> {
 
-                reel.requeue(source, collection, chatId, now);
-                yield flushAndQueue(shortcode);
+                WorkerStep step = firstStep(reel);
+                reel.requeue(step, source, collection, chatId, now);
+                yield joined(reel, shortcode, true);
             }
             case NEW, DOWNLOADING, DOWNLOADED, ANALYZING -> {
 
-                boolean promoted = reel.join(source, collection, chatId, now);
-                yield joined(reel, shortcode, promoted);
+                boolean moved = reel.join(source, collection, chatId, now);
+                yield joined(reel, shortcode, moved);
             }
         };
     }
 
-    private SubmitResult joined(Reel reel, Shortcode shortcode, boolean promoted) {
+    /** Filmu, który już mamy, nie pobieramy drugi raz. Mógł też zniknąć z Instagrama. */
+    private WorkerStep firstStep(Reel reel) {
+
+        boolean hasVideo = Optional.ofNullable(reel.getVideoPath())
+            .flatMap(videoLibrary::find)
+            .isPresent();
+        if (hasVideo) {
+
+            return WorkerStep.ANALYSIS;
+        }
+        return WorkerStep.DOWNLOAD;
+    }
+
+    private SubmitResult joined(Reel reel, Shortcode shortcode, boolean moved) {
 
         boolean waitsForDownload = Objects.equals(reel.getStatus(), ReelStatus.NEW);
-        boolean movedUpInQueue = promoted && waitsForDownload;
-        if (movedUpInQueue) {
+        boolean hasNewPlace = moved && waitsForDownload;
+        if (hasNewPlace) {
 
             return flushAndQueue(shortcode);
         }

@@ -13,6 +13,10 @@ public sealed interface Notification {
     record ReelFailed(Shortcode shortcode, String reason) implements Notification {
     }
 
+    /** Następna próba jest dopiero za dobę. */
+    record ReelDelayed(Shortcode shortcode, String reason) implements Notification {
+    }
+
     /** Stoi cały krok, więc żadna rolka go nie przejdzie, dopóki przyczyna nie minie. */
     record StepPaused(WorkerStep step, String reason) implements Notification {
     }

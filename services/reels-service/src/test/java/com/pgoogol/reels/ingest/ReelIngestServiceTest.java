@@ -14,7 +14,11 @@ import com.pgoogol.reels.domain.model.ReelSource;
 import com.pgoogol.reels.domain.model.ReelStatus;
 import com.pgoogol.reels.reel.Reel;
 import com.pgoogol.reels.reel.ReelRepository;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
@@ -26,6 +30,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 @IntegrationTest
@@ -43,6 +48,9 @@ class ReelIngestServiceTest {
 
     @Autowired
     private JdbcClient jdbcClient;
+
+    @Value("${reels.video-directory}")
+    private Path videoDirectory;
 
     @Test
     @DisplayName("nowa rolka trafia do kolejki z całym opisem pochodzenia")
@@ -149,6 +157,46 @@ class ReelIngestServiceTest {
             () -> assertThat(stored.getSource()).isEqualTo(ReelSource.TELEGRAM),
             () -> assertThat(stored.getChatId()).isEqualTo(CHAT),
             () -> assertThat(stored.getCollection()).isEqualTo("Przepisy"));
+    }
+
+    @Test
+    @DisplayName("po nieudanej analizie wystarczy nowa analiza, bo film już jest na dysku")
+    void submit_whenVideoIsOnDisk_skipsDownload() throws IOException {
+
+        // given
+        Files.createDirectories(videoDirectory);
+        Files.writeString(videoDirectory.resolve(CODE + ".mp4"), "film");
+        reel(CODE).status(ReelStatus.FAILED).attempts(4).insert(jdbcClient);
+
+        // when
+        SubmitResult result = reelIngestService.submit(SHORTCODE, ReelSource.TELEGRAM, null, CHAT);
+
+        // then
+        Files.delete(videoDirectory.resolve(CODE + ".mp4"));
+        Reel stored = stored();
+        assertAll(
+            () -> assertThat(result).isEqualTo(new InProgress()),
+            () -> assertThat(stored.getStatus()).isEqualTo(ReelStatus.DOWNLOADED),
+            () -> assertThat(stored.getAttempts()).isZero());
+    }
+
+    @Test
+    @DisplayName("link wysłany jeszcze raz nie czeka na następną próbę do jutra")
+    void submit_whenReelWaitsForRetry_triesAtOnce() {
+
+        // given
+        Instant tomorrow = Instant.now().plus(Duration.ofDays(1));
+        reel(CODE).attempts(3).nextAttemptAt(tomorrow).chatId(CHAT).insert(jdbcClient);
+
+        // when
+        SubmitResult result = reelIngestService.submit(SHORTCODE, ReelSource.TELEGRAM, null, CHAT);
+
+        // then
+        Reel stored = stored();
+        assertAll(
+            () -> assertThat(result).isEqualTo(new Queued(1)),
+            () -> assertThat(stored.getNextAttemptAt()).isNull(),
+            () -> assertThat(stored.getAttempts()).isEqualTo(3));
     }
 
     @Test

@@ -1,4 +1,10 @@
-import type { PauseResponse, ReelSource, ReelStatus, SubmitItemResponse } from '@reels/api-client'
+import type {
+  PauseResponse,
+  ReelSource,
+  ReelStatus,
+  ReelSummaryResponse,
+  SubmitItemResponse,
+} from '@reels/api-client'
 
 export const statusLabels: Record<ReelStatus, string> = {
   NEW: 'Czeka na pobranie',
@@ -41,4 +47,12 @@ export const pendingStatuses: readonly ReelStatus[] = [
 
 export function isPending(status: ReelStatus): boolean {
   return pendingStatuses.includes(status)
+}
+
+/** „Ponów" ma sens po porażce, a także zamiast czekania na następną próbę. */
+export function canRetry({
+  status,
+  nextAttemptAt,
+}: Pick<ReelSummaryResponse, 'status' | 'nextAttemptAt'>): boolean {
+  return status === 'FAILED' || Boolean(nextAttemptAt)
 }

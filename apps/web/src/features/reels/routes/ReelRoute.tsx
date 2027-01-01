@@ -4,6 +4,7 @@ import { api } from '@/features/reels/api'
 import Note from '@/features/reels/components/Note'
 import RetryButton from '@/features/reels/components/RetryButton'
 import StatusBadge from '@/features/reels/components/StatusBadge'
+import { canRetry } from '@/features/reels/labels'
 import { useReel } from '@/features/reels/state/queries'
 import { formatDate, formatMoment } from '@/shared/format'
 import { useHashRoute } from '@/shared/hooks/useHashRoute'
@@ -73,7 +74,7 @@ function Progress({ reel }: { reel: ReelResponse }) {
       <StatusBadge status={reel.status} />
       {reel.lastError && <p>{reel.lastError}</p>}
       {reel.nextAttemptAt && <p>Następna próba: {formatMoment(reel.nextAttemptAt)}</p>}
-      {failed && <RetryButton url={reel.url} />}
+      {canRetry(reel) && <RetryButton url={reel.url} />}
     </div>
   )
 }

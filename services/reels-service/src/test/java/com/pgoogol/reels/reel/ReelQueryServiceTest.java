@@ -8,7 +8,9 @@ import com.pgoogol.reels.IntegrationTest;
 import com.pgoogol.reels.analysis.AnalysisFixtures;
 import com.pgoogol.reels.analysis.AnalysisOutcomeService;
 import com.pgoogol.reels.domain.ingest.Shortcode;
+import com.pgoogol.reels.domain.model.ReelSource;
 import com.pgoogol.reels.domain.model.ReelStatus;
+import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -79,7 +81,8 @@ class ReelQueryServiceTest {
     void search_whenTypeIsGiven_findsItsReels() {
 
         // given
-        ReelSearch filters = new ReelSearch("", "Podróże", null, null, null);
+        ReelSearch filters = new ReelSearch("", "Podróże", null, null, null,
+            ReelOrder.NEWEST);
 
         // when
         Page<Reel> found = reelQueryService.search(filters, 0, 20);
@@ -94,13 +97,33 @@ class ReelQueryServiceTest {
 
         // given
         List<ReelStatus> statuses = List.of(ReelStatus.NEW, ReelStatus.FAILED);
-        ReelSearch filters = new ReelSearch("", null, null, statuses, null);
+        ReelSearch filters = new ReelSearch("", null, null, statuses, null,
+            ReelOrder.NEWEST);
 
         // when
         Page<Reel> found = reelQueryService.search(filters, 0, 20);
 
         // then
         assertThat(found).extracting(Reel::getShortcode).containsExactly("waiting");
+    }
+
+    @Test
+    @DisplayName("kolejka zaczyna się od rolki, która pójdzie następna, a import stoi na końcu")
+    void search_whenOrderIsQueue_putsNextReelFirst() {
+
+        // given
+        reel("import-1").source(ReelSource.META_EXPORT).age(Duration.ofDays(2)).insert(jdbcClient);
+        reel("import-2").source(ReelSource.META_EXPORT).age(Duration.ofDays(1)).insert(jdbcClient);
+        reel("waiting-longer").age(Duration.ofHours(1)).insert(jdbcClient);
+        ReelSearch filters = new ReelSearch("", null, null, List.of(ReelStatus.NEW), null,
+            ReelOrder.QUEUE);
+
+        // when
+        Page<Reel> found = reelQueryService.search(filters, 0, 20);
+
+        // then
+        assertThat(found).extracting(Reel::getShortcode)
+            .containsExactly("waiting-longer", "waiting", "import-1", "import-2");
     }
 
     @Test
@@ -123,7 +146,8 @@ class ReelQueryServiceTest {
 
     private List<String> codes(String words) {
 
-        ReelSearch filters = new ReelSearch(words, null, null, null, null);
+        ReelSearch filters = new ReelSearch(words, null, null, null, null,
+            ReelOrder.NEWEST);
         Page<Reel> found = reelQueryService.search(filters, 0, 20);
         return found.map(Reel::getShortcode).toList();
     }

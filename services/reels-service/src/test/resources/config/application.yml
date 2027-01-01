@@ -4,6 +4,8 @@ springdoc:
     enabled: true
 
 reels:
+  # jeden test kładzie tu film
+  video-directory: target/videos
   scheduling:
     enabled: false
   queue:

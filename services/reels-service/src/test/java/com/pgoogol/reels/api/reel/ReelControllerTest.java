@@ -162,6 +162,7 @@ class ReelControllerTest {
 
         String tooLong = "a".repeat(201);
         return Stream.of("size=101", "size=0", "page=-1", "status=NIEZNANY", "status=NEW,X",
+            "order=NIEZNANA",
             "q=" + tooLong);
     }
 

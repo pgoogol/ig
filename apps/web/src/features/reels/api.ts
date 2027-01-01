@@ -6,6 +6,7 @@ import type {
   ImportResponse,
   LoginRequest,
   QueueResponse,
+  ReelOrder,
   ReelPageResponse,
   ReelResponse,
   ReelSource,
@@ -25,6 +26,7 @@ export interface ReelFilters {
   collection?: string
   source?: ReelSource
   status?: readonly ReelStatus[]
+  order?: ReelOrder
   page?: number
   size?: number
 }

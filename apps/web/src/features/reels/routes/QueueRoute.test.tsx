@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 
@@ -10,6 +10,7 @@ import {
   http,
   HttpResponse,
   recordAddedLinks,
+  recordListRequests,
   server,
   useReelsApi,
 } from '@/features/reels/test/server'
@@ -67,6 +68,32 @@ describe('kolejka', () => {
 
     expect(await screen.findByText('Do pobrania')).toBeInTheDocument()
     expect(screen.queryByText(/^Rolki z importu/)).not.toBeInTheDocument()
+  })
+
+  it('pyta o kolejność kolejki, bo inaczej następna rolka ginie za importem', async () => {
+    const requests = recordListRequests()
+
+    renderRoute(<QueueRoute />)
+
+    await waitFor(() => expect(requests).toHaveLength(2))
+    const pending = requests.find((url) => url.searchParams.getAll('status').includes('NEW'))
+    expect(pending?.searchParams.get('order')).toBe('QUEUE')
+  })
+
+  it('rolkę, która czeka na następną próbę, też można ponowić', async () => {
+    const delayed = aSummary({ title: null, status: 'NEW', nextAttemptAt: '2026-12-29T10:00:00Z' })
+    server.use(
+      http.get(`${BASE}/reels`, ({ request }) =>
+        HttpResponse.json(aPage(request.url.includes('FAILED') ? [] : [delayed])),
+      ),
+    )
+    const user = userEvent.setup()
+    renderRoute(<QueueRoute />)
+
+    await user.click(await screen.findByRole('button', { name: 'Ponów' }))
+
+    expect(await screen.findByText('Rolka wróciła do kolejki')).toBeInTheDocument()
+    expect(links).toEqual([delayed.url])
   })
 
   it('nieudaną rolkę można ponowić z listy, a potwierdzenie zostaje, choć ona znika', async () => {
