@@ -97,7 +97,8 @@ public class ReelIngestService {
 
     private SubmitResult queued(Shortcode shortcode) {
 
-        long position = reelRepository.positionInQueue(shortcode.value());
+        Instant now = clock.instant();
+        long position = reelRepository.positionInQueue(shortcode.value(), now);
         return new SubmitResult.Queued(position);
     }
 }

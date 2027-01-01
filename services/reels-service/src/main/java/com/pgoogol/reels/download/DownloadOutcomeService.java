@@ -6,6 +6,7 @@ import com.pgoogol.reels.domain.download.DownloadResult.Misconfigured;
 import com.pgoogol.reels.domain.download.DownloadResult.Transient;
 import com.pgoogol.reels.domain.download.DownloadResult.Unavailable;
 import com.pgoogol.reels.domain.ingest.Shortcode;
+import com.pgoogol.reels.domain.model.ReelStatus;
 import com.pgoogol.reels.domain.model.WorkerStep;
 import com.pgoogol.reels.domain.retry.RetryPolicy;
 import com.pgoogol.reels.reel.Reel;
@@ -15,7 +16,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -73,9 +73,10 @@ public class DownloadOutcomeService {
     private boolean looksBlocked() {
 
         List<Reel> latest = reelRepository.findLatestDownloads(REELS_MEANING_BLOCK);
-        boolean allWaitForRetry = latest.stream()
-            .map(Reel::getNextAttemptAt)
-            .allMatch(Objects::nonNull);
-        return allWaitForRetry && latest.size() == REELS_MEANING_BLOCK;
+        long stillNew = latest.stream()
+            .map(Reel::getStatus)
+            .filter(ReelStatus.NEW::equals)
+            .count();
+        return stillNew == REELS_MEANING_BLOCK;
     }
 }

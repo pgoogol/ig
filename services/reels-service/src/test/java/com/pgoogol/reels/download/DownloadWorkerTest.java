@@ -19,6 +19,7 @@ import com.pgoogol.reels.domain.port.VideoDownloader;
 import com.pgoogol.reels.reel.Reel;
 import com.pgoogol.reels.reel.ReelRepository;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.DisplayName;
@@ -137,6 +138,33 @@ class DownloadWorkerTest {
         assertThat(reel.getStatus()).isEqualTo(ReelStatus.NEW);
         assertThat(reel.getAttempts()).isEqualTo(1);
         assertThat(reel.getLastError()).isEqualTo("Baza nie przyjęła opisu rolki");
+    }
+
+    @Test
+    @DisplayName("analiza, która czeka na ponowienie, nie wygląda na blokadę Instagrama")
+    void downloadNext_whenOtherReelsWaitForAnalysis_keepsDownloading() {
+
+        // given
+        waitsForAnalysis("analysis-1");
+        waitsForAnalysis("analysis-2");
+        reel("gone-reel").age(Duration.ofMinutes(2)).insert(jdbcClient);
+        reel("next-reel").insert(jdbcClient);
+        when(videoDownloader.download(any())).thenReturn(SILENCE);
+
+        // when
+        runTimes(2);
+
+        // then
+        verify(videoDownloader, times(2)).download(any());
+    }
+
+    private void waitsForAnalysis(String shortcode) {
+
+        Instant now = Instant.now();
+        reel(shortcode).status(ReelStatus.DOWNLOADED).attempts(1)
+            .nextAttemptAt(now.plus(Duration.ofMinutes(10)))
+            .downloadStartedAt(now.minus(Duration.ofMinutes(3)))
+            .insert(jdbcClient);
     }
 
     private void reelsWait(int count) {

@@ -102,6 +102,21 @@ class ReelIngestServiceTest {
         assertThat(result).isEqualTo(new Queued(3));
     }
 
+    @Test
+    @DisplayName("pozycja nie liczy rolek odłożonych na później, bo te przepuszczą nową")
+    void submit_whenOthersWaitForRetry_doesNotCountThem() {
+
+        // given
+        Instant tomorrow = Instant.now().plus(Duration.ofDays(1));
+        reel("gone-reel").attempts(3).nextAttemptAt(tomorrow).insert(jdbcClient);
+
+        // when
+        SubmitResult result = reelIngestService.submit(SHORTCODE, ReelSource.TELEGRAM, null, CHAT);
+
+        // then
+        assertThat(result).isEqualTo(new Queued(1));
+    }
+
     @ParameterizedTest
     @DisplayName("rolka w toku nie wchodzi do kolejki drugi raz")
     @EnumSource(names = {"NEW", "DOWNLOADING", "DOWNLOADED", "ANALYZING"})

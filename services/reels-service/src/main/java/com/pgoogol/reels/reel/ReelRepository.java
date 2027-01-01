@@ -104,16 +104,17 @@ public interface ReelRepository extends JpaRepository<Reel, UUID> {
         """)
     List<Reel> findLatestDownloads(int count);
 
-    /** Kolejność musi być taka sama jak w {@link #lockNextWaiting}. */
+    /** Warunki i kolejność muszą być takie same jak w {@link #lockNextWaiting}. */
     @Query(nativeQuery = true, value = """
         select count(*)
         from reel ahead, reel mine
         where mine.shortcode = :shortcode
           and ahead.status = 'NEW'
+          and (ahead.next_attempt_at is null or ahead.next_attempt_at <= :now)
           and (ahead.source = 'META_EXPORT', ahead.created_at, ahead.id)
               <= (mine.source = 'META_EXPORT', mine.created_at, mine.id)
         """)
-    long positionInQueue(String shortcode);
+    long positionInQueue(String shortcode, Instant now);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""
