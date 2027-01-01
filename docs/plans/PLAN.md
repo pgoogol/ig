@@ -367,3 +367,12 @@ Wariant AWS, Kafka, wielu użytkowników oraz przekazywanie przepisów do `kitch
 - Instagram trzyma na stronie około 50 kafelków i dokłada po 21, co 2–7 sekund. Przejście 2000 pozycji trwałoby ponad 6 minut i wyglądało na automat, dlatego synchronizacja kończy się na znanych rolkach.
 - Czytanie i przewijanie sprawdziłem na prawdziwej stronie, na jednej kolekcji: 32 rolki z eksportu w tej samej kolejności i jedna zapisana później.
 - W Edge 159, na stronie, która udaje Instagram: ze 130 kafelków weszło 117 rolek bez zdjęć, ponowna synchronizacja trwała 6 sekund, a token rozszerzenia dostał 403 przy czytaniu notatek.
+
+## Wyniki przeglądu całego kodu (01.01.2027)
+
+- Notatka albo opis, których baza nie przyjęła, nie liczyły się jako próba. Rolka wracałaby co 10 minut i po około trzech i pół godziny zużyłaby cały darmowy limit Gemini. Wystarczy znak `\u0000`, który modele wstawiają czasem zamiast litery z ogonkiem. Teraz taki zapis zużywa próbę.
+- Restart w trakcie pobierania kończył się zabiciem procesu po 15 sekundach i wylogowaniem z widoku. Serwis czeka teraz na trwającą pracę najwyżej 10 sekund, a Docker daje mu na zamknięcie 30.
+- Powód przerwy nie zawiera już czasu z komunikatu yt-dlp, bo ta sama awaria budziła przez niego kolejne alarmy.
+- O próbie przełożonej na następny dzień czat dowiaduje się od razu. Ten sam link wysłany jeszcze raz nie czeka, a „Ponów" nie pobiera drugi raz filmu, który już jest na dysku.
+- Kontenery wstają same po restarcie komputera.
+- Import będzie wolniejszy niż 15 rolek na dobę, jeśli część z nich zniknęła z Instagrama, bo one też zajmują miejsca w limicie. Symulacja według reguł kolejki daje 11–12 notatek na dobę przy 10% takich rolek i około 9 przy 20%. Liczenie do limitu samych pobranych oddaje 15, ale przy prawdziwej blokadzie podnosi liczbę prób z 27 do 123 na dobę. Limit zostaje więc bez zmian, dopóki prawdziwy import nie pokaże, ilu rolek brakuje.

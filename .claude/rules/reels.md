@@ -98,7 +98,9 @@ point it at the everyday project, because that one holds real notes.
 - There is one password, and the application knows only its BCrypt hash. The hash contains
   `$`, so Compose reads `.env` with `format: raw`. Write values there without quotes and
   without a comment on the same line.
-- Tomcat saves sessions in `/data/sessions` while it closes, so a restart logs nobody out.
+- Tomcat saves sessions in `/data/sessions` at the very end of closing, so a restart logs nobody
+  out. Two phases of `timeout-per-shutdown-phase` come before that, and everything has to fit in
+  `stop_grace_period` from Compose, because a killed process saves nothing.
 - Caddy is the only thing visible in the home network. Actuator stays behind it.
 
 ## Search
@@ -196,7 +198,10 @@ point it at the everyday project, because that one holds real notes.
 - `reel.chat_id` is the chat that waits for the result. It disappears after sending, and the
   same link sent again brings it back.
 - One outage, one alarm. A pause renewed for the same reason stays silent, and the first
-  successful step ends the outage.
+  successful step ends the outage. The reason has to read the same every time, so it carries no
+  durations and no counters.
+- When the next attempt is a day away, the chat hears about it once. The same link sent again
+  tries at once, and a reel whose video is already on the disk starts from the analysis.
 
 ## Workers
 
@@ -210,6 +215,9 @@ point it at the everyday project, because that one holds real notes.
 - No failure may keep one reel at the head of the queue forever. A reel returns without
   using an attempt only when the cause lies outside it: network, proxy, disk, settings,
   a daily limit, an overloaded service.
+- An outcome that the database refuses is a failed attempt as well. A model sometimes puts
+  `\u0000` into a note and PostgreSQL does not accept it. Without this rule the reel would ask
+  Gemini again for ever.
 - Ask the table before you keep a list in memory. The three latest downloads show
   whether Instagram blocks us, also after a restart.
 - All `@Scheduled` methods share `taskScheduler`. Keep its pool larger than the number
