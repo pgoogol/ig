@@ -75,10 +75,6 @@ reels:
     # skrót BCrypt hasła do przeglądarki; bez niego nikt się nie zaloguje
     password-hash: ${REELS_WEB_PASSWORD_HASH:}
   queue:
-    # musi być dłuższe niż najdłuższy krok workera, inaczej kolejka odda rolkę,
-    # nad którą ktoś jeszcze pracuje
-    stuck-after: 10m
-    release-interval: 1m
     # tyle zaległych rolek pobiera się i analizuje przez dobę; darmowy klucz Gemini robi około
     # 20 analiz dziennie, więc reszta zostaje dla nowych linków
     daily-import-limit: ${REELS_DAILY_IMPORT_LIMIT:15}

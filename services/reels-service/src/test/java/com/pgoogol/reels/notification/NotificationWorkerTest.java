@@ -42,8 +42,8 @@ class NotificationWorkerTest {
 
     private static final long CHAT = 42L;
     private static final Shortcode SHORTCODE = new Shortcode("DehZj9wggt0");
-    private static final Analyzed NOTE = AnalysisFixtures.note();
-    private static final Notification READY = new NoteReady(SHORTCODE, NOTE.result());
+    private static final Analyzed ANALYZED = AnalysisFixtures.analyzed();
+    private static final Notification READY = new NoteReady(SHORTCODE, ANALYZED.note());
     private static final Notification FAILED = new ReelFailed(SHORTCODE, "poprzedni błąd");
     private static final Notification DELAYED = new ReelDelayed(SHORTCODE, "poprzedni błąd");
     private static final Notification LIMIT = new StepPaused(WorkerStep.ANALYSIS, "limit");
@@ -287,7 +287,7 @@ class NotificationWorkerTest {
     private void noteFor(Long chatId) {
 
         reel(SHORTCODE.value()).status(ReelStatus.ANALYZING).chatId(chatId).insert(jdbcClient);
-        analysisOutcomeService.save(SHORTCODE, NOTE);
+        analysisOutcomeService.save(SHORTCODE, ANALYZED);
     }
 
     private void retryIn(Duration delay) {

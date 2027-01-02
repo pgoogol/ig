@@ -2,6 +2,7 @@ package com.pgoogol.reels.download;
 
 import static com.pgoogol.reels.reel.ReelRow.reel;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -9,30 +10,32 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.pgoogol.reels.IntegrationTest;
-import com.pgoogol.reels.domain.download.DownloadResult;
-import com.pgoogol.reels.domain.download.DownloadResult.Downloaded;
-import com.pgoogol.reels.domain.download.DownloadResult.Misconfigured;
-import com.pgoogol.reels.domain.download.DownloadResult.Transient;
+import com.pgoogol.reels.domain.download.DownloadOutcome;
+import com.pgoogol.reels.domain.download.DownloadOutcome.Downloaded;
+import com.pgoogol.reels.domain.download.DownloadOutcome.Outage;
+import com.pgoogol.reels.domain.download.DownloadOutcome.Transient;
 import com.pgoogol.reels.domain.ingest.Shortcode;
 import com.pgoogol.reels.domain.model.ReelStatus;
 import com.pgoogol.reels.domain.port.VideoDownloader;
 import com.pgoogol.reels.reel.Reel;
 import com.pgoogol.reels.reel.ReelRepository;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /** Cała droga rolki przez pobieranie. Instagrama udaje mock portu z {@link IntegrationTest}. */
 @IntegrationTest
 class DownloadWorkerTest {
 
-    private static final DownloadResult VIDEO = new Downloaded("film.mp4", Optional.empty(),
+    private static final DownloadOutcome VIDEO = new Downloaded("film.mp4", Optional.empty(),
         Optional.empty(), Duration.ofSeconds(30));
-    private static final DownloadResult SILENCE = new Transient("cisza");
+    private static final DownloadOutcome SILENCE = new Transient("cisza");
 
     @Autowired
     private DownloadWorker downloadWorker;
@@ -111,7 +114,7 @@ class DownloadWorkerTest {
 
         // given
         reelsWait(2);
-        when(videoDownloader.download(any())).thenReturn(new Misconfigured("brak sieci"));
+        when(videoDownloader.download(any())).thenReturn(new Outage("brak sieci"));
 
         // when
         runTimes(2);
@@ -130,13 +133,42 @@ class DownloadWorkerTest {
             Optional.empty(), Optional.of("opis \u0000"), Duration.ofSeconds(30)));
 
         // when
+        assertThatThrownBy(() -> downloadWorker.downloadNext())
+            .isInstanceOf(DataIntegrityViolationException.class);
         downloadWorker.downloadNext();
 
         // then
         Reel reel = reelRepository.findByShortcode("some-reel").orElseThrow();
         assertThat(reel.getStatus()).isEqualTo(ReelStatus.NEW);
         assertThat(reel.getAttempts()).isEqualTo(1);
-        assertThat(reel.getLastError()).isEqualTo("Baza nie przyjęła opisu rolki");
+        verify(videoDownloader).download(any());
+    }
+
+    @Test
+    @DisplayName("analiza, która czeka na ponowienie, nie wygląda na blokadę Instagrama")
+    void downloadNext_whenOtherReelsWaitForAnalysis_keepsDownloading() {
+
+        // given
+        waitsForAnalysis("analysis-1");
+        waitsForAnalysis("analysis-2");
+        reel("gone-reel").age(Duration.ofMinutes(2)).insert(jdbcClient);
+        reel("next-reel").insert(jdbcClient);
+        when(videoDownloader.download(any())).thenReturn(SILENCE);
+
+        // when
+        runTimes(2);
+
+        // then
+        verify(videoDownloader, times(2)).download(any());
+    }
+
+    private void waitsForAnalysis(String shortcode) {
+
+        Instant now = Instant.now();
+        reel(shortcode).status(ReelStatus.DOWNLOADED).attempts(1)
+            .nextAttemptAt(now.plus(Duration.ofMinutes(10)))
+            .downloadStartedAt(now.minus(Duration.ofMinutes(3)))
+            .insert(jdbcClient);
     }
 
     private void reelsWait(int count) {

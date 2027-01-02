@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import com.pgoogol.reels.IntegrationTest;
 import com.pgoogol.reels.domain.analysis.AnalysisOutcome;
 import com.pgoogol.reels.domain.analysis.AnalysisOutcome.Analyzed;
-import com.pgoogol.reels.domain.analysis.AnalysisOutcome.ServiceUnavailable;
+import com.pgoogol.reels.domain.analysis.AnalysisOutcome.Outage;
 import com.pgoogol.reels.domain.analysis.AnalysisOutcome.Transient;
 import com.pgoogol.reels.domain.ingest.Shortcode;
 import com.pgoogol.reels.domain.model.ReelStatus;
@@ -55,10 +55,10 @@ class AnalysisOutcomeServiceTest {
 
         // given
         working(2);
-        Analyzed note = AnalysisFixtures.note();
+        Analyzed analyzed = AnalysisFixtures.analyzed();
 
         // when
-        save(note);
+        save(analyzed);
 
         // then
         Reel stored = stored();
@@ -66,8 +66,7 @@ class AnalysisOutcomeServiceTest {
         assertAll(
             () -> assertThat(stored.getStatus()).isEqualTo(ReelStatus.ANALYZED),
             () -> assertThat(stored.getAttempts()).isZero(),
-            () -> assertThat(stored.getClaimedAt()).isNull(),
-            () -> assertThat(analysis.getResult()).isEqualTo(note.result()),
+            () -> assertThat(analysis.getNote()).isEqualTo(analyzed.note()),
             () -> assertThat(analysis.getContentType()).isEqualTo("Trening"),
             () -> assertThat(analysis.getModel()).isEqualTo("gemini-test"),
             () -> assertThat(analysis.getPromptVersion()).isEqualTo("v1"));
@@ -83,7 +82,7 @@ class AnalysisOutcomeServiceTest {
         reelQueue.pause(WorkerStep.DOWNLOAD, "blokada");
 
         // when
-        save(AnalysisFixtures.note());
+        save(AnalysisFixtures.analyzed());
 
         // then
         assertThat(workerPauseRepository.findAll()).singleElement()
@@ -99,7 +98,7 @@ class AnalysisOutcomeServiceTest {
         working(0);
 
         // when
-        save(AnalysisFixtures.note());
+        save(AnalysisFixtures.analyzed());
 
         // then
         String exercise = jdbcClient
@@ -151,7 +150,7 @@ class AnalysisOutcomeServiceTest {
         working(1);
 
         // when
-        save(new ServiceUnavailable("Wyczerpany dzienny limit Gemini"));
+        save(new Outage("Wyczerpany dzienny limit Gemini"));
 
         // then
         Reel stored = stored();

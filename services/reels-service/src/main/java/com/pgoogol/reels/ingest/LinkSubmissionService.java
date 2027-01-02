@@ -22,15 +22,14 @@ public class LinkSubmissionService {
     private final ReelIngestService reelIngestService;
 
     public List<LinkSubmission> submitAll(List<String> links, ReelSource source,
-                                          @Nullable String collection, @Nullable Long chatId) {
+                                          @Nullable String collection) {
 
         return links.stream()
-            .map(link -> submit(link, source, collection, chatId))
+            .map(link -> submit(link, source, collection))
             .toList();
     }
 
-    private LinkSubmission submit(String link, ReelSource source, @Nullable String collection,
-                                  @Nullable Long chatId) {
+    private LinkSubmission submit(String link, ReelSource source, @Nullable String collection) {
 
         Optional<Shortcode> parsed = shortcodeParser.parse(link);
         if (parsed.isEmpty()) {
@@ -38,7 +37,7 @@ public class LinkSubmissionService {
             return new LinkSubmission(link, null, new SubmitResult.InvalidLink());
         }
         Shortcode shortcode = parsed.get();
-        SubmitResult result = reelIngestService.submit(shortcode, source, collection, chatId);
+        SubmitResult result = reelIngestService.submit(shortcode, source, collection, null);
         return new LinkSubmission(link, shortcode, result);
     }
 }

@@ -1,6 +1,6 @@
 package com.pgoogol.reels.telegram;
 
-import com.pgoogol.reels.domain.analysis.AnalysisResult;
+import com.pgoogol.reels.domain.analysis.Note;
 import com.pgoogol.reels.domain.analysis.NoteSection;
 import com.pgoogol.reels.domain.ingest.Shortcode;
 import java.util.ArrayList;
@@ -16,7 +16,7 @@ public class TelegramNoteFormatter {
     /** Telegram nie liczy znaczników, więc podział wypada najwyżej trochę za wcześnie. */
     private static final int MAX_LENGTH = 4096;
 
-    public List<String> format(AnalysisResult note, Shortcode shortcode) {
+    public List<String> format(Note note, Shortcode shortcode) {
 
         List<NoteSection> sections = note.visibleSections();
         List<String> blocks = new ArrayList<>();

@@ -52,7 +52,7 @@ export function recordAddedLinks(): string[] {
           ? { url, shortcode: url.split('/')[4], outcome: 'QUEUED', position: index + 1 }
           : { url, shortcode: null, outcome: 'INVALID_LINK', position: null },
       )
-      return HttpResponse.json({ queued: 1, items })
+      return HttpResponse.json({ items })
     }),
   )
   return links

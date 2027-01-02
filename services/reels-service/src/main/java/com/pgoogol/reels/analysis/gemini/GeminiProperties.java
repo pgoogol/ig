@@ -10,8 +10,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param thinkingLevel im wyższy, tym dokładniej i dłużej model się zastanawia
  * @param promptVersion katalog w {@code llm/reel-analysis}
  * @param directory     biblioteka filmów
- * @param timeout       limit na jedno żądanie; musi być krótszy niż
- *                      {@code reels.queue.stuck-after}
+ * @param timeout       limit na jedno żądanie
  */
 @ConfigurationProperties(prefix = "reels.gemini")
 public record GeminiProperties(

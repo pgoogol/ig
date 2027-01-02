@@ -102,9 +102,40 @@ class ReelIngestServiceTest {
         assertThat(result).isEqualTo(new Queued(3));
     }
 
+    @Test
+    @DisplayName("rolka, która już czeka, nie wchodzi do kolejki drugi raz, a odpowiedź podaje jej miejsce")
+    void submit_whenReelAlreadyWaits_returnsItsPosition() {
+
+        // given
+        reel("older-reel").age(Duration.ofHours(1)).insert(jdbcClient);
+        reel(CODE).chatId(CHAT).insert(jdbcClient);
+
+        // when
+        SubmitResult result = reelIngestService.submit(SHORTCODE, ReelSource.TELEGRAM, null, CHAT);
+
+        // then
+        assertThat(result).isEqualTo(new Queued(2));
+        assertThat(reelRepository.count()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("pozycja nie liczy rolek odłożonych na później, bo te przepuszczą nową")
+    void submit_whenOthersWaitForRetry_doesNotCountThem() {
+
+        // given
+        Instant tomorrow = Instant.now().plus(Duration.ofDays(1));
+        reel("gone-reel").attempts(3).nextAttemptAt(tomorrow).insert(jdbcClient);
+
+        // when
+        SubmitResult result = reelIngestService.submit(SHORTCODE, ReelSource.TELEGRAM, null, CHAT);
+
+        // then
+        assertThat(result).isEqualTo(new Queued(1));
+    }
+
     @ParameterizedTest
-    @DisplayName("rolka w toku nie wchodzi do kolejki drugi raz")
-    @EnumSource(names = {"NEW", "DOWNLOADING", "DOWNLOADED", "ANALYZING"})
+    @DisplayName("rolka w toku zostaje w swoim kroku")
+    @EnumSource(names = {"DOWNLOADING", "DOWNLOADED", "ANALYZING"})
     void submit_whenReelIsInProgress_returnsInProgress(ReelStatus status) {
 
         // given
@@ -154,7 +185,7 @@ class ReelIngestServiceTest {
             () -> assertThat(stored.getStatus()).isEqualTo(ReelStatus.NEW),
             () -> assertThat(stored.getAttempts()).isZero(),
             () -> assertThat(stored.getLastError()).isNull(),
-            () -> assertThat(stored.getSource()).isEqualTo(ReelSource.TELEGRAM),
+            () -> assertThat(stored.getSource()).isEqualTo(ReelSource.META_EXPORT),
             () -> assertThat(stored.getChatId()).isEqualTo(CHAT),
             () -> assertThat(stored.getCollection()).isEqualTo("Przepisy"));
     }
@@ -214,7 +245,7 @@ class ReelIngestServiceTest {
         Reel stored = stored();
         assertAll(
             () -> assertThat(result).isEqualTo(new Queued(1)),
-            () -> assertThat(stored.getSource()).isEqualTo(ReelSource.TELEGRAM),
+            () -> assertThat(stored.getSource()).isEqualTo(ReelSource.META_EXPORT),
             () -> assertThat(stored.getChatId()).isEqualTo(CHAT),
             () -> assertThat(stored.getCollection()).isEqualTo("Przepisy"));
     }
@@ -237,8 +268,7 @@ class ReelIngestServiceTest {
 
         // then
         List<SubmitResult> outcomes = results.stream().map(Future::resultNow).toList();
-        assertThat(outcomes).filteredOn(Queued.class::isInstance).hasSize(1);
-        assertThat(outcomes).filteredOn(InProgress.class::isInstance).hasSize(7);
+        assertThat(outcomes).containsOnly(new Queued(1));
         assertThat(reelRepository.count()).isEqualTo(1);
     }
 

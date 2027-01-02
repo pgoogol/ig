@@ -120,6 +120,8 @@ point it at the everyday project, because that one holds real notes.
   written as one character per byte.
 - An import adds only reels the service does not know. It leaves the others alone, failed ones
   too, or every import would bring back all the deleted reels.
+- `source` says where a reel came from and never changes. `backlog` says that nobody waits for it,
+  so it goes last and counts towards the daily limit. Sending its link clears that.
 - `daily-import-limit` is checked at the download, and through it covers the analysis. New
   links share the Gemini quota, so keep the limit below it.
 
@@ -166,6 +168,9 @@ point it at the everyday project, because that one holds real notes.
   instruction calls it data. Never paste a caption into the instruction.
 - In the schema every field is required. A missing value is `null`, never a missing
   field. Field names match the records in `reels-domain`.
+- A field removed from `Note` or renamed has to change in the saved notes as well, in a migration.
+  Hibernate refuses a note with a field it does not know, and the tests start with an empty
+  database, so they stay green. Try the upgrade on a database with old notes.
 - Every question deletes its video from Google, also after an error, and sets
   `store=false`.
 - The SDK makes one attempt and only the queue retries. A refused request counts towards
@@ -181,8 +186,8 @@ point it at the everyday project, because that one holds real notes.
 ## Talking to Telegram
 
 - The bot talks to one chat, `TELEGRAM_CHAT_ID`. Everyone else is dropped without a reply.
-- Run one copy at a time. With two, Telegram refuses them in turn with `409`. Stop the
-  application in Compose before you start it on the host.
+- Run one copy at a time. With two, Telegram refuses them in turn with `409` and each takes the
+  reels the other is working on. Stop the application in Compose before you start it on the host.
 - Call the Bot API directly through `RestClient` and read only the fields we use. The
   `telegrambots` library parses whole messages, and one new kind of content stops it.
 - A message refused with `400` or `403` is finished, because the next attempt would end the
@@ -207,19 +212,21 @@ point it at the everyday project, because that one holds real notes.
 
 - A worker has three steps and no rules of its own: claim a reel, call the port, save
   the outcome. The outcome service decides what happens after a failure.
-- **One result type per reaction.** Causes that end the same way share a type and
-  differ only in `reason`.
-- One retry schedule per worker and one pause length for all of them. `ReelQueue` applies
-  both, so an outcome service only chooses the reaction. Add another only after the first
-  one has failed on real reels.
+- **One outcome type per reaction.** Causes that end the same way share a type and
+  differ only in `reason`. The same reaction has the same name in both steps.
+- One retry schedule per step, in `WorkerStep`, and one pause length for all of them.
+  `ReelQueue` applies both, so an outcome service only chooses the reaction. Add another
+  only after the first one has failed on real reels.
 - No failure may keep one reel at the head of the queue forever. A reel returns without
   using an attempt only when the cause lies outside it: network, proxy, disk, settings,
   a daily limit, an overloaded service.
-- An outcome that the database refuses is a failed attempt as well. A model sometimes puts
-  `\u0000` into a note and PostgreSQL does not accept it. Without this rule the reel would ask
-  Gemini again for ever.
+- **A step that left no outcome is a failed attempt too**, whether a restart, the database or a
+  refused note cut it short. A step has one worker, which saves one reel before it claims the
+  next, so a reel still in progress at that moment was interrupted. Do not add a second way to
+  handle this.
 - Ask the table before you keep a list in memory. The three latest downloads show
-  whether Instagram blocks us, also after a restart.
+  whether Instagram blocks us, also after a restart. Look at the status of a reel and not at
+  the time of its next attempt, because the analysis sets that one as well.
 - All `@Scheduled` methods share `taskScheduler`. Keep its pool larger than the number
   of tasks, or a long download stops the rest.
 

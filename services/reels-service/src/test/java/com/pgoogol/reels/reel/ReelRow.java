@@ -22,7 +22,6 @@ public final class ReelRow {
     private Duration age = Duration.ofSeconds(1);
     private int attempts;
     private Instant nextAttemptAt;
-    private Instant claimedAt;
     private Long chatId;
     private String collection;
     private String caption;
@@ -69,12 +68,6 @@ public final class ReelRow {
         return this;
     }
 
-    public ReelRow claimedAt(Instant value) {
-
-        claimedAt = value;
-        return this;
-    }
-
     public ReelRow chatId(Long value) {
 
         chatId = value;
@@ -111,12 +104,12 @@ public final class ReelRow {
         Instant createdAt = now.minus(age);
         Timestamp created = Timestamp.from(createdAt);
         jdbcClient.sql("""
-                insert into reel (id, shortcode, url, source, status, attempts, next_attempt_at,
-                                  claimed_at, chat_id, collection, caption, video_path,
+                insert into reel (id, shortcode, url, source, backlog, status, attempts,
+                                  next_attempt_at, chat_id, collection, caption, video_path,
                                   content_type, last_error, download_started_at, created_at,
                                   updated_at)
-                values (:id, :shortcode, :url, :source, :status, :attempts, :nextAttemptAt,
-                        :claimedAt, :chatId, :collection, :caption, :videoPath,
+                values (:id, :shortcode, :url, :source, :source = 'META_EXPORT', :status,
+                        :attempts, :nextAttemptAt, :chatId, :collection, :caption, :videoPath,
                         :contentType, :lastError, :downloadStartedAt, :created,
                         :created)
                 """)
@@ -127,7 +120,6 @@ public final class ReelRow {
             .param("status", status.name())
             .param("attempts", attempts)
             .param("nextAttemptAt", timestamp(nextAttemptAt), Types.TIMESTAMP)
-            .param("claimedAt", timestamp(claimedAt), Types.TIMESTAMP)
             .param("chatId", chatId, Types.BIGINT)
             .param("collection", collection, Types.VARCHAR)
             .param("caption", caption, Types.VARCHAR)

@@ -3,10 +3,10 @@ package com.pgoogol.reels.download.ytdlp;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
-import com.pgoogol.reels.domain.download.DownloadResult;
-import com.pgoogol.reels.domain.download.DownloadResult.Misconfigured;
-import com.pgoogol.reels.domain.download.DownloadResult.Transient;
-import com.pgoogol.reels.domain.download.DownloadResult.Unavailable;
+import com.pgoogol.reels.domain.download.DownloadOutcome;
+import com.pgoogol.reels.domain.download.DownloadOutcome.Outage;
+import com.pgoogol.reels.domain.download.DownloadOutcome.Transient;
+import com.pgoogol.reels.domain.download.DownloadOutcome.Unavailable;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -48,16 +48,16 @@ class YtDlpErrorClassifierTest {
             argumentSet("limit zapytań", Transient.class, """
                 ERROR: [Instagram] DehZj9wggt0: Unable to download webpage: HTTP Error 429: Too \
                 Many Requests (caused by <HTTPError 429: Too Many Requests>)"""),
-            argumentSet("wyłączone proxy", Misconfigured.class, """
+            argumentSet("wyłączone proxy", Outage.class, """
                 ERROR: [Instagram] DehZj9wggt0: Unable to download webpage: Failed to perform, \
                 curl: (7) Failed to connect to www.instagram.com:443 over proxy 127.0.0.1 after 0 \
                 ms: Could not connect to server. See https://curl.se/libcurl/c/libcurl-errors.html"""),
-            argumentSet("nieznany adres proxy", Misconfigured.class, """
+            argumentSet("nieznany adres proxy", Outage.class, """
                 ERROR: [Instagram] DehZj9wggt0: Unable to download webpage: Failed to perform, \
                 curl: (5) Could not resolve proxy: nie-ma-takiego (Domain name not found)."""),
-            argumentSet("pełny dysk", Misconfigured.class, """
+            argumentSet("pełny dysk", Outage.class, """
                 ERROR: unable to write data: [Errno 28] No space left on device"""),
-            argumentSet("zła opcja", Misconfigured.class, """
+            argumentSet("zła opcja", Outage.class, """
                 Usage: yt-dlp [OPTIONS] URL [URL...]
 
                 yt-dlp: error: no such option: --zla-opcja"""),
@@ -75,13 +75,13 @@ class YtDlpErrorClassifierTest {
     @DisplayName("komunikat yt-dlp trafia do właściwej grupy")
     @MethodSource("messagesFromYtDlp")
     void classify_whenMessageIsKnown_returnsMatchingResult(
-        Class<? extends DownloadResult> expected, String error) {
+        Class<? extends DownloadOutcome> expected, String error) {
 
         // when
-        DownloadResult result = classifier.classify(failed(error));
+        DownloadOutcome outcome = classifier.classify(failed(error));
 
         // then
-        assertThat(result).isInstanceOf(expected)
+        assertThat(outcome).isInstanceOf(expected)
             .extracting("reason").asString().isNotBlank();
     }
 
@@ -96,10 +96,10 @@ class YtDlpErrorClassifierTest {
             https://github.com/yt-dlp/yt-dlp/issues?q=""");
 
         // when
-        DownloadResult result = classifier.classify(output);
+        DownloadOutcome outcome = classifier.classify(output);
 
         // then
-        assertThat(result).isEqualTo(new Transient("""
+        assertThat(outcome).isEqualTo(new Transient("""
             Pobieranie się nie udało: Unable to download webpage: HTTP Error 502: Bad Gateway"""));
     }
 
@@ -115,8 +115,8 @@ class YtDlpErrorClassifierTest {
         String error = "ERROR: [Instagram] DehZj9wggt0: " + message;
 
         // when
-        DownloadResult first = classifier.classify(failed(error.formatted(16)));
-        DownloadResult second = classifier.classify(failed(error.formatted(2043)));
+        DownloadOutcome first = classifier.classify(failed(error.formatted(16)));
+        DownloadOutcome second = classifier.classify(failed(error.formatted(2043)));
 
         // then
         assertThat(first).isEqualTo(second);

@@ -43,7 +43,7 @@ class LinkSubmissionServiceTest {
 
         // when
         List<LinkSubmission> submissions = service.submitAll(List.of("to nie link", goodLink),
-            ReelSource.CHROME_EXT, "Przepisy", null);
+            ReelSource.CHROME_EXT, "Przepisy");
 
         // then
         assertThat(submissions).containsExactly(

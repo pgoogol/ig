@@ -71,6 +71,28 @@ Porty w domenie: `VideoDownloader`, `ContentAnalyzer`, `NotificationSender`. Wyn
 - z `services/music-service`: `ApiCallGuard`, `AppException`, `ErrorCodes`, `GlobalExceptionHandler`, `TestcontainersConfiguration`, `ArchitectureTest`, `OpenApiContractTest`, `Dockerfile`
 - z `apps/web`: `shell/`, `shared/`, `eslint.config.js`, `vite.config.ts`
 
+## Droga rolki
+
+Tak działa serwis dzisiaj. Etapy niżej mówią, skąd się to wzięło.
+
+`NEW` (czeka na pobranie) → `DOWNLOADING` → `DOWNLOADED` (czeka na analizę) → `ANALYZING` → `ANALYZED` (notatka gotowa)
+
+Pobieranie i analiza to dwa kroki, każdy z jednym workerem. Worker bierze z kolejki jedną rolkę, woła port i zapisuje wynik:
+
+| Wynik kroku | Co dalej |
+|---|---|
+| udany | rolka idzie dalej, a trwająca awaria się kończy |
+| `Transient` | nieudana próba. Następna jest po 5 min, 1 h i 24 h, a w analizie po 1 min, 10 min i 1 h. Czwarta nieudana daje `FAILED` |
+| żaden, bo krok przerwał np. restart | to samo co `Transient` |
+| `Unavailable` | od razu `FAILED` |
+| `Outage` | rolka nie traci próby, a cały krok staje na 30 min |
+
+Trzy różne rolki z rzędu, których nie udało się pobrać, wyglądają na blokadę Instagrama i też zatrzymują pobieranie.
+
+- **Kolejność:** najpierw rolki, na które ktoś czeka, potem zaległe z importu, najwyżej `REELS_DAILY_IMPORT_LIMIT` na dobę, domyślnie 15. W obu grupach od najstarszej.
+- **Ten sam link jeszcze raz:** rolka przestaje być zaległa i nie czeka na następną próbę. Nieudana zaczyna od zera, a gdy jej film jest już na dysku, od analizy. Notatkę z gotowej bot odsyła od razu.
+- **Wiadomości na czacie:** notatka, koniec prób z powodem, próba przełożona na następny dzień i krok, który stanął.
+
 ## Etap 0: szkielet i próba yt-dlp
 
 **Gałąź:** `etap-0-szkielet`
@@ -97,27 +119,28 @@ Porty w domenie: `VideoDownloader`, `ContentAnalyzer`, `NotificationSender`. Wyn
 
 1. Kontrakt `contracts/openapi/reels.yaml`: `POST` i `GET /reels/api/v1/reels`, `GET /reels/api/v1/reels/{shortcode}`.
 2. `V1__schemat_bazowy.sql`:
-   - tabela `reel` z kolumnami z dokumentu, a do tego `claimed_at`, `version`, `analysis_model` i `prompt_version`
+   - tabela `reel` z kolumnami z dokumentu, a do tego `version`, `analysis_model`, `prompt_version` i `claimed_at`, które znika w V7
    - indeks `(status, next_attempt_at)`, unikalny `shortcode`
    - słownik `content_type` (`code`, `name`), do którego odwołuje się rolka. Etap 3 go usuwa, bo typ nazywa model
    - tabela `worker_pause` (`worker`, `paused_until`, `reason`), żeby przerwa po blokadzie przetrwała restart
 3. Domena: `ReelStatus`, `ReelSource`, `RetryPolicy` (odstępy i liczba prób), `ShortcodeParser` dla `/reel/`, `/reels/`, `/p/`, `/tv/`, linków z nazwą użytkownika i z parametrami.
 4. Encja `Reel` i `ReelRepository` (JPA). Natywny SQL tylko dla `FOR UPDATE SKIP LOCKED` i `ON CONFLICT DO NOTHING`.
-5. `ReelQueue.claimNext(from, to)`: krótka transakcja, import na końcu, pomija wstrzymany worker.
-6. `StuckReelReleaser`: co minutę zwalnia rekordy starsze niż 10 minut w DOWNLOADING i ANALYZING, bez zwiększania prób.
+5. `ReelQueue.claimNext(step)`: krótka transakcja, zaległe z importu na końcu, pomija wstrzymany krok.
+6. Rolka, którą krok wziął i nie zapisał jej wyniku, np. przez restart, wraca do kolejki jako nieudana próba.
 7. `ReelIngestService.submit`:
 
    | Stan rolki | Wynik |
    |---|---|
-   | nowa | `Queued` z pozycją w kolejce |
-   | w trakcie | `InProgress` |
-   | gotowa | `AlreadyAnalyzed` |
-   | FAILED | wraca do NEW z zerem prób, `Queued` |
-   | czeka z importu, a link przyszedł z bota | przejmuje `chat_id` i pierwszeństwo, `Queued` |
+   | nowa albo czeka na pobranie | `Queued` z miejscem w kolejce |
+   | pobrana albo w trakcie kroku | `InProgress` |
+   | gotowa | `AlreadyAnalyzed`, a bot odsyła notatkę |
+   | FAILED | zaczyna od zera: `Queued`, a z filmem na dysku `InProgress` |
+
+   Rolka z importu dostaje przy tym `chat_id` i pierwszeństwo.
 
 8. `ReelController`, `GlobalExceptionHandler`, `SecurityFilterChain` z tokenem Bearer. Strony po 20, najwyżej 100.
 
-**Testy:** dwa wątki w `claimNext` dostają różne rekordy, kolejność bot przed importem, każdy wiersz tabeli wyżej, zwalnianie zawieszonych, kontrakt, 401 bez tokenu.
+**Testy:** kolejność bot przed importem, każdy wiersz tabeli wyżej, przerwany krok, kontrakt, 401 bez tokenu.
 
 **Sprawdzasz:** wysyłasz link przez `curl` i widzisz rekord NEW. Drugi raz nie powstaje duplikat.
 
@@ -125,10 +148,10 @@ Porty w domenie: `VideoDownloader`, `ContentAnalyzer`, `NotificationSender`. Wyn
 
 **Gałąź:** `etap-2-pobieranie`
 
-1. Port `VideoDownloader.download(shortcode)` zwraca `DownloadResult`: `Downloaded`, `Unavailable`, `Transient` albo `Misconfigured`. Jeden typ to jedna reakcja.
+1. Port `VideoDownloader.download(shortcode)` zwraca `DownloadOutcome`: `Downloaded`, `Unavailable`, `Transient` albo `Outage`. Jeden typ to jedna reakcja.
 2. `YtDlpCommandFactory`: składa listę argumentów bez powłoki. Adres buduje ze sprawdzonego shortcode, nigdy z tekstu użytkownika. Opcje: `--ignore-config`, pierwszy element karuzeli, do 720p, limit 300 MB, opcjonalnie `--proxy` i `--cookies`.
 3. `ProcessRunner`: limit 180 s, odczyt obu strumieni na wątkach wirtualnych, zabicie procesu razem z potomnymi.
-4. `YtDlpMetadataReader`: autor z `channel`, opis z `description`. Długość podaje `ffprobe`, który przy okazji sprawdza plik.
+4. `YtDlpMetadata`: autor z `channel`, opis z `description`. Długość podaje `ffprobe`, który przy okazji sprawdza plik.
 5. `YtDlpErrorClassifier` zamienia komunikat yt-dlp na wynik, a `DownloadOutcomeService` go zapisuje:
 
    | Wynik | Kiedy | Co się dzieje |
@@ -136,7 +159,7 @@ Porty w domenie: `VideoDownloader`, `ContentAnalyzer`, `NotificationSender`. Wyn
    | `Downloaded` | film jest na dysku | rolka czeka na analizę |
    | `Unavailable` | brak filmu w poście, treść tylko dla wybranych, film ponad 300 MB | FAILED |
    | `Transient` | pusta odpowiedź Instagrama, odesłanie do logowania, limit zapytań, timeout, 5xx, nieznany błąd | ponowienie po 5 min, 1 h i 24 h, potem FAILED. Trzy różne rolki z rzędu zatrzymują worker na 30 min |
-   | `Misconfigured` | brak sieci albo proxy, pełny dysk, zła konfiguracja | worker staje na 30 min, rolka nie traci próby |
+   | `Outage` | brak sieci albo proxy, pełny dysk, zła konfiguracja | worker staje na 30 min, rolka nie traci próby |
 
 6. Plik powstaje w `/data/reels/tmp`, a po sprawdzeniu trafia do `/data/reels/{shortcode}.mp4`.
 7. `DownloadWorker`: weź rolkę z kolejki, pobierz, zapisz wynik. Jedna rolka na raz, 60 s odstępu. Limit importu `reels.queue.daily-import-limit` na 24 godziny, od etapu 6 równy 15.
@@ -150,8 +173,8 @@ Porty w domenie: `VideoDownloader`, `ContentAnalyzer`, `NotificationSender`. Wyn
 
 **Gałąź:** `etap-3-analiza`
 
-1. Domena: `AnalysisResult` ma jeden kształt dla każdego tematu: tytuł, podsumowanie, sekcje, braki, tagi i typ. Sekcję (`NoteSection`) tworzą nagłówek i lista punktów albo kroków, a dobiera je model: przepis dostaje składniki i przygotowanie, trening ćwiczenia, podróż miejsca i koszty. Żaden temat nie ma własnej klasy ani układu.
-2. Port `ContentAnalyzer` zwraca `AnalysisOutcome`: `Analyzed`, `Transient` albo `ServiceUnavailable`. Jeden typ to jedna reakcja.
+1. Domena: notatka (`Note`) ma jeden kształt dla każdego tematu: tytuł, podsumowanie, sekcje, braki, tagi i typ. Sekcję (`NoteSection`) tworzą nagłówek i lista punktów albo kroków, a dobiera je model: przepis dostaje składniki i przygotowanie, trening ćwiczenia, podróż miejsca i koszty. Żaden temat nie ma własnej klasy ani układu.
+2. Port `ContentAnalyzer` zwraca `AnalysisOutcome`: `Analyzed`, `Transient` albo `Outage`. Jeden typ to jedna reakcja.
 3. `GeminiAnalyzer` na SDK `google-genai` i Interactions API: wysyła film przez Files API, czeka, aż Google go przetworzy, prosi o JSON według schematu, sprawdza odpowiedź i kasuje film, także po błędzie. Jedno zapytanie trwa najwyżej 5 minut.
 4. Prompt w `resources/llm/reel-analysis/v1/`, wersja w konfiguracji. Instrukcja i schemat są stałe. Opis rolki, kolekcja i dotychczasowe typy idą obok filmu jako JSON, więc to dane, nie instrukcje.
 5. `AnalysisWorker` w tych samych trzech krokach co `DownloadWorker`, a `AnalysisOutcomeService` zapisuje wynik:
@@ -160,7 +183,7 @@ Porty w domenie: `VideoDownloader`, `ContentAnalyzer`, `NotificationSender`. Wyn
    |---|---|---|
    | `Analyzed` | odpowiedź pasuje do schematu | notatka w bazie, ANALYZED |
    | `Transient` | limit na minutę, timeout, zły JSON, odmowa z powodu treści | ponowienie po 1 min, 10 min i 1 h, potem FAILED |
-   | `ServiceUnavailable` | dzienny limit, przeciążenie, zły klucz albo model, brak sieci | analiza staje na 30 min, rolka nie traci próby |
+   | `Outage` | dzienny limit, przeciążenie, zły klucz albo model, brak sieci | analiza staje na 30 min, rolka nie traci próby |
 
 6. Typ materiału to zwykły tekst, który nadaje model, np. Przepis albo Podróże. Najpierw nazywa temat, a potem sprawdza, czy mają go już wcześniejsze rolki. `V3__typ_nadaje_model.sql` usuwa słownik, więc nowy temat nie wymaga migracji.
 7. `MarkdownFormatter`: jeden układ dla wszystkich notatek. Endpoint `GET /reels/api/v1/reels/{shortcode}/markdown`.
@@ -335,7 +358,7 @@ Wariant AWS, Kafka, wielu użytkowników oraz przekazywanie przepisów do `kitch
 - Biblioteka `telegrambots` 10.4.0 odpadła po przeczytaniu jej kodu i próbie. Bez sieci przy starcie nie uruchamia bota, wyjątek przy obsłudze wiadomości po cichu kończy odbieranie, a wiadomość z treścią z Bot API 10.5 blokuje wszystkie następne. Trzy wywołania przez `RestClient` nie mają tych wad i nie dokładają zależności.
 - Nowe wiadomości z nagłówkami i listami (`sendRichMessage`) mieszczą 32 tysiące znaków, ale Telegram Web latem ich nie pokazywał. Zostaje HTML.
 - `notified_at` z pierwszego schematu nie był potrzebny. `chat_id` mówi, że ktoś czeka na wynik, i znika po wysłaniu.
-- Docker Desktop 29.8 zabija kontener po niecałych 4 sekundach, a nie po 10. Bot czeka na wiadomości do 5, więc w Compose stoi `stop_grace_period: 15s`. W etapie 7 to samo trzeba ustawić na serwerze.
+- Docker Desktop 29.8 zabija kontener po niecałych 4 sekundach, a nie po 10. Bot czeka na wiadomości do 5, więc w Compose stoi `stop_grace_period`, od przeglądu całego kodu 30 s. W etapie 7 to samo trzeba ustawić na serwerze.
 - Do sprawdzenia z telefonu: wygląd notatki w twojej aplikacji i link udostępniony prosto z Instagrama.
 
 ## Wyniki etapu 5 (29.12.2026)
@@ -376,3 +399,13 @@ Wariant AWS, Kafka, wielu użytkowników oraz przekazywanie przepisów do `kitch
 - O próbie przełożonej na następny dzień czat dowiaduje się od razu. Ten sam link wysłany jeszcze raz nie czeka, a „Ponów" nie pobiera drugi raz filmu, który już jest na dysku.
 - Kontenery wstają same po restarcie komputera.
 - Import będzie wolniejszy niż 15 rolek na dobę, jeśli część z nich zniknęła z Instagrama, bo one też zajmują miejsca w limicie. Symulacja według reguł kolejki daje 11–12 notatek na dobę przy 10% takich rolek i około 9 przy 20%. Liczenie do limitu samych pobranych oddaje 15, ale przy prawdziwej blokadzie podnosi liczbę prób z 27 do 123 na dobę. Limit zostaje więc bez zmian, dopóki prawdziwy import nie pokaże, ilu rolek brakuje.
+
+## Wyniki drugiej weryfikacji (02.01.2027)
+
+- Testy uruchomione od zera przeszły w całości, a czytanie procesów krok po kroku znalazło dwa błędy. Dwie rolki czekające na ponowną analizę i jedna nieudana w pobieraniu wyglądały na blokadę Instagrama. Miejsce w kolejce liczyło rolki odłożone na następny dzień.
+- Przerwany krok obsługiwały trzy osobne mechanizmy, a jeden z nich dołożył poprzedni przegląd. Został jeden: krok bez wyniku to nieudana próba. Rolka przerwana restartem wraca po 5 minutach zamiast po 10, a ponowny link rusza ją od razu. Ceną jest jedna z czterech prób.
+- Ta reguła zakłada jedną kopię serwisu na bazie, bo dwie zabierałyby sobie rolki. Telegram i tak dopuszcza tylko jedną.
+- `source` mówi już tylko, skąd rolka przyszła. Pierwszeństwo ma własną kolumnę, `backlog`, więc kolejność jest wszędzie zapisana tak samo.
+- Z odpowiedzi API zniknęło pole `queued`, a z notatki `confidence`, bo nikt ich nie czytał. Usunięcie pola łamie kontrakt, ale jedyni jego klienci są w tym repo, więc wersja w adresie zostaje.
+- Migracja usuwa `confidence` także z zapisanych notatek. Próba aktualizacji na bazie ze starymi notatkami pokazała, że bez tego żadna by się nie otworzyła, chociaż wszystkie testy były zielone.
+- Dwa kroki zostają osobno: blokada Instagrama nie może zatrzymać analizy, a limit Gemini pobierania.

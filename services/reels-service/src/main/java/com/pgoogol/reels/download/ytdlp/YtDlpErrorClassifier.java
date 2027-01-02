@@ -1,9 +1,9 @@
 package com.pgoogol.reels.download.ytdlp;
 
-import com.pgoogol.reels.domain.download.DownloadResult;
-import com.pgoogol.reels.domain.download.DownloadResult.Misconfigured;
-import com.pgoogol.reels.domain.download.DownloadResult.Transient;
-import com.pgoogol.reels.domain.download.DownloadResult.Unavailable;
+import com.pgoogol.reels.domain.download.DownloadOutcome;
+import com.pgoogol.reels.domain.download.DownloadOutcome.Outage;
+import com.pgoogol.reels.domain.download.DownloadOutcome.Transient;
+import com.pgoogol.reels.domain.download.DownloadOutcome.Unavailable;
 import java.util.List;
 import java.util.function.Function;
 import java.util.regex.Matcher;
@@ -35,12 +35,12 @@ public class YtDlpErrorClassifier {
     /** Kolejność ma znaczenie: wygrywa pierwsza pasująca reguła. */
     private static final List<Rule> RULES = List.of(
         new Rule("No space left on device|Permission denied|Read-only file system",
-            detail -> new Misconfigured("Nie da się zapisać filmu: " + detail)),
+            detail -> new Outage("Nie da się zapisać filmu: " + detail)),
         new Rule("no such option|ffmpeg is not installed|cookies file",
-            detail -> new Misconfigured("Zła konfiguracja yt-dlp: " + detail)),
+            detail -> new Outage("Zła konfiguracja yt-dlp: " + detail)),
         // 5: nieznany adres proxy, 6: nieznany serwer, 7: brak połączenia, 97: błąd proxy
         new Rule("curl: \\((?:5|6|7|97)\\)|Unable to connect to proxy",
-            detail -> new Misconfigured("Brak połączenia z siecią albo z proxy: " + detail)),
+            detail -> new Outage("Brak połączenia z siecią albo z proxy: " + detail)),
         new Rule("There is no video in this post|No video formats found",
             detail -> new Unavailable("W tym poście nie ma filmu")),
         new Rule("Restricted Video|only available for registered users",
@@ -51,7 +51,7 @@ public class YtDlpErrorClassifier {
             detail -> new Transient(
                 "Instagram nie odesłał rolki: została usunięta albo blokuje pobieranie")));
 
-    public DownloadResult classify(ProcessOutput output) {
+    public DownloadOutcome classify(ProcessOutput output) {
 
         if (output.timedOut()) {
 
@@ -62,7 +62,7 @@ public class YtDlpErrorClassifier {
         return RULES.stream()
             .filter(rule -> rule.matches(stderr))
             .findFirst()
-            .map(rule -> rule.toResult(detail))
+            .map(rule -> rule.toOutcome(detail))
             .orElseGet(() -> new Transient("Pobieranie się nie udało: " + detail));
     }
 
@@ -80,11 +80,11 @@ public class YtDlpErrorClassifier {
         return cleaned.substring(0, length);
     }
 
-    private record Rule(Pattern pattern, Function<String, DownloadResult> result) {
+    private record Rule(Pattern pattern, Function<String, DownloadOutcome> outcome) {
 
-        Rule(String regex, Function<String, DownloadResult> result) {
+        Rule(String regex, Function<String, DownloadOutcome> outcome) {
 
-            this(Pattern.compile(regex), result);
+            this(Pattern.compile(regex), outcome);
         }
 
         boolean matches(String stderr) {
@@ -93,9 +93,9 @@ public class YtDlpErrorClassifier {
             return matcher.find();
         }
 
-        DownloadResult toResult(String detail) {
+        DownloadOutcome toOutcome(String detail) {
 
-            return result.apply(detail);
+            return outcome.apply(detail);
         }
     }
 }

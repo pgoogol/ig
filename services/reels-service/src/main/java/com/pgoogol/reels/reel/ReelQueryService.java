@@ -59,7 +59,7 @@ public class ReelQueryService {
         Reel reel = getByShortcode(shortcode);
         ReelAnalysis analysis =
             Optional.ofNullable(reel.getAnalysis()).orElseThrow(() -> notAnalyzed(reel));
-        return markdownFormatter.format(analysis.getResult(), new Shortcode(shortcode));
+        return markdownFormatter.format(analysis.getNote(), new Shortcode(shortcode));
     }
 
     @Transactional(readOnly = true)

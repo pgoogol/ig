@@ -39,7 +39,7 @@ class ReelQueryServiceTest {
 
         reel("workout").status(ReelStatus.ANALYZING).caption("Nogi z Zoë w 15 minut 100%")
             .insert(jdbcClient);
-        analysisOutcomeService.save(new Shortcode("workout"), AnalysisFixtures.note());
+        analysisOutcomeService.save(new Shortcode("workout"), AnalysisFixtures.analyzed());
         reel("travel").status(ReelStatus.ANALYZED).contentType("Podróże").collection("Na lato")
             .caption("Zakopane zimą").insert(jdbcClient);
         reel("waiting").insert(jdbcClient);

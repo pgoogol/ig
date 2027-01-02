@@ -12,12 +12,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -32,9 +30,6 @@ class ReelQueueTest {
     private ReelQueue reelQueue;
 
     @Autowired
-    private StuckReelReleaser stuckReelReleaser;
-
-    @Autowired
     private ReelRepository reelRepository;
 
     @Autowired
@@ -47,7 +42,7 @@ class ReelQueueTest {
     private JdbcClient jdbcClient;
 
     @Test
-    @DisplayName("wzięta rolka zmienia stan i zapamiętuje początek pracy")
+    @DisplayName("wzięta rolka zmienia stan")
     void claimNext_whenReelWaits_marksItAsWorking() {
 
         // given
@@ -58,10 +53,7 @@ class ReelQueueTest {
 
         // then
         assertThat(claimed).map(Reel::getShortcode).contains("waiting1");
-        Reel stored = stored("waiting1");
-        assertAll(
-            () -> assertThat(stored.getStatus()).isEqualTo(ReelStatus.DOWNLOADING),
-            () -> assertThat(stored.getClaimedAt()).isNotNull());
+        assertThat(storedStatus("waiting1")).isEqualTo(ReelStatus.DOWNLOADING);
     }
 
     @Test
@@ -207,71 +199,27 @@ class ReelQueueTest {
     }
 
     @Test
-    @DisplayName("wątki pracujące naraz nigdy nie dostają tej samej rolki")
-    void claimNext_whenCalledConcurrently_neverReturnsSameReelTwice() throws Exception {
+    @DisplayName("przerwany krok to nieudana próba, więc rolka nie wraca do niego bez końca")
+    void claimNext_whenPreviousReelWasInterrupted_countsFailedAttempt() {
 
         // given
-        List<String> shortcodes = IntStream.range(0, 40).mapToObj("reel-%03d"::formatted).toList();
-        shortcodes.forEach(shortcode -> reel(shortcode).insert(jdbcClient));
-        Callable<Optional<Reel>> claim = () -> reelQueue.claimNext(WorkerStep.DOWNLOAD);
-        List<Callable<Optional<Reel>>> claims = Stream.generate(() -> claim).limit(40).toList();
+        reel("interrupted1").status(ReelStatus.DOWNLOADING).attempts(2).insert(jdbcClient);
+        reel("last-chance").status(ReelStatus.DOWNLOADING).attempts(3).insert(jdbcClient);
+        reel("other-step").status(ReelStatus.ANALYZING).insert(jdbcClient);
 
         // when
-        List<Future<Optional<Reel>>> results;
-        try (ExecutorService executor = Executors.newFixedThreadPool(8)) {
-
-            results = executor.invokeAll(claims);
-        }
+        Optional<Reel> claimed = reelQueue.claimNext(WorkerStep.DOWNLOAD);
 
         // then
-        // Pojedyncze wywołanie może wrócić z niczym, gdy wybrany wiersz właśnie
-        // zmienił stan. Worker spróbuje znowu, więc liczy się brak duplikatów.
-        List<String> claimed = results.stream()
-            .map(Future::resultNow)
-            .flatMap(Optional::stream)
-            .map(Reel::getShortcode)
-            .toList();
-        assertThat(claimed).doesNotHaveDuplicates().isSubsetOf(shortcodes).isNotEmpty();
-        long downloading = countWithStatus(ReelStatus.DOWNLOADING);
-        assertThat(downloading).isEqualTo(claimed.size());
-    }
-
-    @Test
-    @DisplayName("porzucona rolka wraca do poprzedniego stanu z tą samą liczbą prób")
-    void releaseStuck_whenWorkTakesTooLong_returnsReelToQueue() {
-
-        // given
-        Instant longAgo = minutesFromNow(-11);
-        reel("stuck-download").status(ReelStatus.DOWNLOADING).attempts(2).claimedAt(longAgo)
-            .insert(jdbcClient);
-        reel("stuck-analysis").status(ReelStatus.ANALYZING).claimedAt(longAgo).insert(jdbcClient);
-
-        // when
-        stuckReelReleaser.releaseStuck();
-
-        // then
-        Reel download = stored("stuck-download");
+        Reel interrupted = stored("interrupted1");
         assertAll(
-            () -> assertThat(download.getStatus()).isEqualTo(ReelStatus.NEW),
-            () -> assertThat(download.getAttempts()).isEqualTo(2),
-            () -> assertThat(download.getClaimedAt()).isNull(),
-            () -> assertThat(storedStatus("stuck-analysis")).isEqualTo(ReelStatus.DOWNLOADED));
-    }
-
-    @Test
-    @DisplayName("rolka, nad którą worker nadal pracuje, zostaje u niego")
-    void releaseStuck_whenWorkIsRecent_leavesReelAlone() {
-
-        // given
-        Instant recently = minutesFromNow(-9);
-        reel("busy-reel").status(ReelStatus.DOWNLOADING).claimedAt(recently).insert(jdbcClient);
-
-        // when
-        int released = reelQueue.releaseStuck(WorkerStep.DOWNLOAD);
-
-        // then
-        assertThat(released).isZero();
-        assertThat(storedStatus("busy-reel")).isEqualTo(ReelStatus.DOWNLOADING);
+            () -> assertThat(claimed).isEmpty(),
+            () -> assertThat(interrupted.getStatus()).isEqualTo(ReelStatus.NEW),
+            () -> assertThat(interrupted.getAttempts()).isEqualTo(3),
+            () -> assertThat(interrupted.getNextAttemptAt()).isNotNull(),
+            () -> assertThat(interrupted.getLastError()).contains("przerwana"),
+            () -> assertThat(storedStatus("last-chance")).isEqualTo(ReelStatus.FAILED),
+            () -> assertThat(storedStatus("other-step")).isEqualTo(ReelStatus.ANALYZING));
     }
 
     private Optional<Reel> claimInAnotherTransaction(ExecutorService executor) {
@@ -314,13 +262,5 @@ class ReelQueueTest {
 
         Reel reel = stored(shortcode);
         return reel.getStatus();
-    }
-
-    private long countWithStatus(ReelStatus status) {
-
-        return jdbcClient.sql("select count(*) from reel where status = :status")
-            .param("status", status.name())
-            .query(Long.class)
-            .single();
     }
 }

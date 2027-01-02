@@ -56,13 +56,12 @@ class ReelApiTest {
             {"urls": ["https://www.instagram.com/reel/DehZj9wggt0/?igsh=1"]}""";
         mockMvc.perform(authorized(withJson(post(REELS), body)))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.queued").value(1))
             .andExpect(jsonPath("$.items[0].shortcode").value("DehZj9wggt0"))
             .andExpect(jsonPath("$.items[0].outcome").value("QUEUED"))
             .andExpect(jsonPath("$.items[0].position").value(1));
         mockMvc.perform(authorized(withJson(post(REELS), body)))
-            .andExpect(jsonPath("$.queued").value(0))
-            .andExpect(jsonPath("$.items[0].outcome").value("IN_PROGRESS"));
+            .andExpect(jsonPath("$.items[0].outcome").value("QUEUED"))
+            .andExpect(jsonPath("$.items[0].position").value(1));
         mockMvc.perform(authorized(get(REELS)))
             .andExpect(jsonPath("$.totalElements").value(1))
             .andExpect(jsonPath("$.content[0].status").value("NEW"))
@@ -81,7 +80,6 @@ class ReelApiTest {
         // when / then
         mockMvc.perform(authorized(withJson(post(REELS), body)))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.queued").value(1))
             .andExpect(jsonPath("$.items[*].outcome",
                 contains("QUEUED", "INVALID_LINK", "INVALID_LINK")));
         mockMvc.perform(authorized(get(REELS + "/AAAAAAAAAAA")))
@@ -153,7 +151,7 @@ class ReelApiTest {
 
         // given
         reel("some-reel").status(ReelStatus.ANALYZING).insert(jdbcClient);
-        outcomeService.save(new Shortcode("some-reel"), AnalysisFixtures.note());
+        outcomeService.save(new Shortcode("some-reel"), AnalysisFixtures.analyzed());
 
         // when / then
         mockMvc.perform(authorized(get(REELS).param("q", "zelazne")))
@@ -209,7 +207,7 @@ class ReelApiTest {
 
         // given
         reel("some-reel").status(ReelStatus.ANALYZING).insert(jdbcClient);
-        outcomeService.save(new Shortcode("some-reel"), AnalysisFixtures.note());
+        outcomeService.save(new Shortcode("some-reel"), AnalysisFixtures.analyzed());
 
         // when / then
         mockMvc.perform(authorized(get(REELS + "/some-reel/markdown")))

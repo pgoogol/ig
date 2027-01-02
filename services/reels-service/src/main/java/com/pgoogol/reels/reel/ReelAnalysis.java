@@ -1,7 +1,7 @@
 package com.pgoogol.reels.reel;
 
 import com.pgoogol.reels.domain.analysis.AnalysisOutcome.Analyzed;
-import com.pgoogol.reels.domain.analysis.AnalysisResult;
+import com.pgoogol.reels.domain.analysis.Note;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 import org.hibernate.annotations.JdbcTypeCode;
@@ -15,7 +15,8 @@ public class ReelAnalysis {
     private String contentType;
 
     @JdbcTypeCode(SqlTypes.JSON)
-    private AnalysisResult result;
+    @Column(name = "result")
+    private Note note;
 
     @Column(name = "analysis_model")
     private String model;
@@ -29,8 +30,8 @@ public class ReelAnalysis {
 
     ReelAnalysis(Analyzed analyzed) {
 
-        result = analyzed.result();
-        contentType = result.type();
+        note = analyzed.note();
+        contentType = note.type();
         model = analyzed.model();
         promptVersion = analyzed.promptVersion();
     }
@@ -40,9 +41,9 @@ public class ReelAnalysis {
         return contentType;
     }
 
-    public AnalysisResult getResult() {
+    public Note getNote() {
 
-        return result;
+        return note;
     }
 
     public String getModel() {

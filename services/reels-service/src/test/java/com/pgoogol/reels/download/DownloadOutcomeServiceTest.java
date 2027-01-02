@@ -6,11 +6,11 @@ import static org.assertj.core.api.Assertions.within;
 import static org.junit.jupiter.api.Assertions.assertAll;
 
 import com.pgoogol.reels.IntegrationTest;
-import com.pgoogol.reels.domain.download.DownloadResult;
-import com.pgoogol.reels.domain.download.DownloadResult.Downloaded;
-import com.pgoogol.reels.domain.download.DownloadResult.Misconfigured;
-import com.pgoogol.reels.domain.download.DownloadResult.Transient;
-import com.pgoogol.reels.domain.download.DownloadResult.Unavailable;
+import com.pgoogol.reels.domain.download.DownloadOutcome;
+import com.pgoogol.reels.domain.download.DownloadOutcome.Downloaded;
+import com.pgoogol.reels.domain.download.DownloadOutcome.Outage;
+import com.pgoogol.reels.domain.download.DownloadOutcome.Transient;
+import com.pgoogol.reels.domain.download.DownloadOutcome.Unavailable;
 import com.pgoogol.reels.domain.ingest.Shortcode;
 import com.pgoogol.reels.domain.model.ReelStatus;
 import com.pgoogol.reels.domain.model.WorkerStep;
@@ -70,8 +70,7 @@ class DownloadOutcomeServiceTest {
             () -> assertThat(stored.getCaption()).isEqualTo("Wilki 🐺"),
             () -> assertThat(stored.getDurationSeconds()).isEqualTo(41),
             () -> assertThat(stored.getDownloadedAt()).isNotNull(),
-            () -> assertThat(stored.getAttempts()).isZero(),
-            () -> assertThat(stored.getClaimedAt()).isNull());
+            () -> assertThat(stored.getAttempts()).isZero());
     }
 
     @Test
@@ -168,7 +167,7 @@ class DownloadOutcomeServiceTest {
         working(1);
 
         // when
-        save(new Misconfigured("brak sieci"));
+        save(new Outage("brak sieci"));
 
         // then
         Reel stored = stored();
@@ -191,9 +190,9 @@ class DownloadOutcomeServiceTest {
         jdbcClient.sql("update reel set status = 'DOWNLOADING'").update();
     }
 
-    private void save(DownloadResult result) {
+    private void save(DownloadOutcome outcome) {
 
-        outcomeService.save(new Shortcode(CODE), result);
+        outcomeService.save(new Shortcode(CODE), outcome);
     }
 
     private Reel stored() {

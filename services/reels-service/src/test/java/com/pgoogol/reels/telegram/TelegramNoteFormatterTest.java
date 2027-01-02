@@ -2,7 +2,7 @@ package com.pgoogol.reels.telegram;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.pgoogol.reels.domain.analysis.AnalysisResult;
+import com.pgoogol.reels.domain.analysis.Note;
 import com.pgoogol.reels.domain.analysis.NoteSection;
 import com.pgoogol.reels.domain.ingest.Shortcode;
 import java.util.Collections;
@@ -108,9 +108,9 @@ class TelegramNoteFormatterTest {
         return Collections.nCopies(count, item);
     }
 
-    private static AnalysisResult note(NoteSection... sections) {
+    private static Note note(NoteSection... sections) {
 
-        return new AnalysisResult("Podróże", "Tatry w jeden dzień", "Trasa dla początkujących.",
-            List.of(sections), List.of("cena biletu"), List.of("tatry"), 0.9);
+        return new Note("Podróże", "Tatry w jeden dzień", "Trasa dla początkujących.",
+            List.of(sections), List.of("cena biletu"), List.of("tatry"));
     }
 }

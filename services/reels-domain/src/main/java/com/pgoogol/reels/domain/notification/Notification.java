@@ -1,13 +1,13 @@
 package com.pgoogol.reels.domain.notification;
 
-import com.pgoogol.reels.domain.analysis.AnalysisResult;
+import com.pgoogol.reels.domain.analysis.Note;
 import com.pgoogol.reels.domain.ingest.Shortcode;
 import com.pgoogol.reels.domain.model.WorkerStep;
 
 /** To, czego użytkownik ma się dowiedzieć na czacie. */
 public sealed interface Notification {
 
-    record NoteReady(Shortcode shortcode, AnalysisResult note) implements Notification {
+    record NoteReady(Shortcode shortcode, Note note) implements Notification {
     }
 
     record ReelFailed(Shortcode shortcode, String reason) implements Notification {

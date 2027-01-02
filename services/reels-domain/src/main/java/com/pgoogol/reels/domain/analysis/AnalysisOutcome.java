@@ -7,8 +7,7 @@ package com.pgoogol.reels.domain.analysis;
 public sealed interface AnalysisOutcome {
 
     /** Model i wersja promptu mówią później, które notatki warto zrobić od nowa. */
-    record Analyzed(AnalysisResult result, String model, String promptVersion)
-        implements AnalysisOutcome {
+    record Analyzed(Note note, String model, String promptVersion) implements AnalysisOutcome {
     }
 
     /** Później może się udać: limit zapytań na minutę albo odpowiedź niezgodna ze schematem. */
@@ -16,6 +15,6 @@ public sealed interface AnalysisOutcome {
     }
 
     /** Zawiniło otoczenie, a nie rolka: dzienny limit, przeciążenie, klucz, model albo sieć. */
-    record ServiceUnavailable(String reason) implements AnalysisOutcome {
+    record Outage(String reason) implements AnalysisOutcome {
     }
 }

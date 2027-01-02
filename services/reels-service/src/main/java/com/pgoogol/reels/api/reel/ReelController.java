@@ -45,8 +45,8 @@ public class ReelController {
 
         SubmitSource submitSource = request.source();
         ReelSource source = submitSource.toReelSource();
-        List<LinkSubmission> submissions = linkSubmissionService.submitAll(request.urls(), source,
-            request.collection(), null);
+        List<LinkSubmission> submissions =
+            linkSubmissionService.submitAll(request.urls(), source, request.collection());
         return SubmitReelsResponse.of(submissions);
     }
 
