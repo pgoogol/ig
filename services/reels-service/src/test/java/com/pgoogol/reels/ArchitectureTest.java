@@ -82,11 +82,17 @@ class ArchitectureTest {
     }
 
     @Test
-    @DisplayName("zapytania HTTP wysyła tylko pakiet telegram")
-    void httpClient_isUsedOnlyInTelegram() {
+    @DisplayName("zapytania HTTP wysyłają tylko adaptery Telegrama i Instagrama")
+    void httpClient_isUsedOnlyInAdapters() {
+
+        // given
+        ArchRule rule = noClasses()
+            .that().resideOutsideOfPackages(BASE + ".telegram..", BASE + ".ingest.instagram..")
+            .should().dependOnClassesThat().resideInAPackage("org.springframework.web.client..")
+            .because("obie usługi stoją za portami z domeny");
 
         // when / then
-        onlyPackageMayUse("telegram", "org.springframework.web.client..").check(classesUnderTest);
+        rule.check(classesUnderTest);
     }
 
     @Test
@@ -106,7 +112,7 @@ class ArchitectureTest {
 
     @ParameterizedTest
     @DisplayName("adapter zna tylko domenę")
-    @ValueSource(strings = {"download.ytdlp", "analysis.gemini"})
+    @ValueSource(strings = {"download.ytdlp", "analysis.gemini", "ingest.instagram"})
     void adapter_dependsOnlyOnDomain(String adapterPackage) {
 
         // given

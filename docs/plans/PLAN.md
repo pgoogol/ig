@@ -63,7 +63,7 @@ deploy/ytdlp/             requirements.txt, probe.sh
 extension/                rozszerzenie Chrome (etap 8)
 ```
 
-Porty w domenie: `VideoDownloader`, `ContentAnalyzer`, `NotificationSender`. Wyniki kroków to typy `sealed`, zgodnie z regułami archona.
+Porty w domenie: `ShareLinkResolver`, `VideoDownloader`, `ContentAnalyzer`, `NotificationSender`. Wyniki kroków to typy `sealed`, zgodnie z regułami archona.
 
 **Do przeniesienia z archona** (`D:\projects\archon`):
 - `pom.xml`: wtyczki, Surefire i Failsafe po tagu `integration`, JaCoCo 80% dla `*Service`, Spotless, enforcer
@@ -89,6 +89,7 @@ Pobieranie i analiza to dwa kroki, każdy z jednym workerem. Worker bierze z kol
 
 Trzy różne rolki z rzędu, których nie udało się pobrać, wyglądają na blokadę Instagrama i też zatrzymują pobieranie.
 
+- **Link skopiowany w aplikacji Instagrama** (`/share/…`) ma inny kod niż rolka. Serwis pyta Instagram, dokąd prowadzi, i dalej używa zwykłego adresu.
 - **Kolejność:** najpierw rolki, na które ktoś czeka, potem zaległe z importu, najwyżej `REELS_DAILY_IMPORT_LIMIT` na dobę, domyślnie 15. W obu grupach od najstarszej.
 - **Ten sam link jeszcze raz:** rolka przestaje być zaległa i nie czeka na następną próbę. Nieudana zaczyna od zera, a gdy jej film jest już na dysku, od analizy. Notatkę z gotowej bot odsyła od razu.
 - **Wiadomości na czacie:** notatka, koniec prób z powodem, próba przełożona na następny dzień i krok, który stanął.
@@ -197,7 +198,7 @@ Trzy różne rolki z rzędu, których nie udało się pobrać, wyglądają na bl
 **Gałąź:** `etap-4-telegram`
 
 1. `TelegramBot`: long polling w tym samym harmonogramie co workery. Odpowiada tylko na twój `chat_id`, resztę pomija. Trzy metody Bot API woła wprost `TelegramClient`, bez biblioteki.
-2. `BotReplies`: „Przyjęte, w kolejce: N", „Ta rolka już się przetwarza", „Nie widzę linku do rolki", a dla gotowej rolki od razu notatka. Kilka linków w jednej wiadomości też działa.
+2. `BotReplies`: „Przyjęte, w kolejce: N", „Ta rolka już się przetwarza", „Nie widzę tu rolki", a dla gotowej rolki od razu notatka. Kilka linków w jednej wiadomości też działa.
 3. `TelegramNotificationSender`: notatka w HTML z ucieczką znaków, dzielona po sekcjach powyżej 4096 znaków, i plik `{shortcode}.md`.
 4. `NotificationWorker` w trzech krokach, jak pozostałe: weź wiadomość, wyślij, zapisz, że czat ją ma. `chat_id` w rolce to czat, który czeka na wynik. Znika po wysłaniu, a ten sam link wysłany drugi raz ustawia go z powrotem. Import nie ma czatu, więc milczy. Nieudaną wysyłkę worker ponawia bez nowej analizy.
 5. Alarm o każdej przerwie workera: blokada Instagrama, zła konfiguracja, brak sieci, limit albo przeciążenie Gemini. Przerwa odnawiana co pół godziny z tego samego powodu to jedna awaria i jeden alarm. Awarię kończy pierwszy udany krok.
@@ -260,6 +261,7 @@ Trzy różne rolki z rzędu, których nie udało się pobrać, wyglądają na bl
 4. Przeniesienie danych z domu: zatrzymuję aplikację lokalną, przenoszę zrzut bazy i katalog `/data/reels`, porównuję liczbę rekordów i plików. Dwie kopie bota nie mogą działać naraz, bo Telegram odrzuca drugie połączenie.
 5. Codzienny `pg_dump`, 14 kopii na dysku i kopia poza serwerem w Object Storage.
 6. `deploy/oracle/URUCHAMIANIE.md`: instalacja, aktualizacja, powrót do poprzedniej wersji, odtworzenie bazy.
+7. Zamiana linków `/share/…` idzie poza yt-dlp i jego proxy. Sprawdzam ją z serwera, a gdy Instagram odmówi, kieruję ją tym samym wyjściem.
 
 **Testy:** start całego zestawu z `compose.yaml` w CI, Caddy nie przepuszcza `/actuator`, odtworzenie bazy z kopii.
 
@@ -409,3 +411,10 @@ Wariant AWS, Kafka, wielu użytkowników oraz przekazywanie przepisów do `kitch
 - Z odpowiedzi API zniknęło pole `queued`, a z notatki `confidence`, bo nikt ich nie czytał. Usunięcie pola łamie kontrakt, ale jedyni jego klienci są w tym repo, więc wersja w adresie zostaje.
 - Migracja usuwa `confidence` także z zapisanych notatek. Próba aktualizacji na bazie ze starymi notatkami pokazała, że bez tego żadna by się nie otworzyła, chociaż wszystkie testy były zielone.
 - Dwa kroki zostają osobno: blokada Instagrama nie może zatrzymać analizy, a limit Gemini pobierania.
+
+## Wyniki pierwszego użycia (02.01.2027)
+
+- Pierwsza rolka na zwykłym zestawie przeszła całą drogę w 50 sekund: pobieranie zajęło 7, a analiza 21. Ilości i czasy w notatce zgadzają się z opisem autora.
+- Link miał postać `/share/…`, której serwis nie znał, chociaż właśnie taki daje aplikacja Instagrama. Etap 4 odłożył sprawdzenie go z telefonu na później.
+- Instagram odpowiada na taki link przekierowaniem `302`, bez logowania, także zwykłemu klientowi HTTP z Javy, po 0,1–1 s. Na nieznany kod odsyła stronę bez przekierowania.
+- Zamiana dzieje się przy przyjmowaniu linku, a nie w kolejce, bo po kodzie rolki serwis poznaje, że już ją ma.

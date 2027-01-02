@@ -4,6 +4,8 @@ springdoc:
     enabled: true
 
 reels:
+  # nikt tu nie słucha, więc żaden test nie dotrze do Instagrama
+  instagram-url: http://localhost:1
   # jeden test kładzie tu film
   video-directory: target/videos
   scheduling:

@@ -31,7 +31,7 @@ export const outcomeLabels: Record<SubmitItemResponse['outcome'], string> = {
   QUEUED: 'W kolejce',
   IN_PROGRESS: 'Już się przetwarza',
   ALREADY_ANALYZED: 'Notatka już jest',
-  INVALID_LINK: 'To nie jest link do rolki',
+  INVALID_LINK: 'Ten link nie prowadzi do rolki',
 }
 
 /** Lista pokazuje zwykle tylko gotowe notatki. Ta wartość filtra wpuszcza też pozostałe rolki. */

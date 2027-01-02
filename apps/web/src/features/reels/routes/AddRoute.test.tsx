@@ -23,7 +23,7 @@ describe('dodawanie', () => {
       '#/reels/reel?code=AAAAAAAAAAA',
     )
     expect(screen.getByText('W kolejce, miejsce 1')).toBeInTheDocument()
-    expect(screen.getByText('To nie jest link do rolki')).toBeInTheDocument()
+    expect(screen.getByText('Ten link nie prowadzi do rolki')).toBeInTheDocument()
     expect(links).toEqual(['https://www.instagram.com/reel/AAAAAAAAAAA/', 'to-nie-link'])
     expect(screen.getByLabelText('Linki z Instagrama')).toHaveValue('')
   })

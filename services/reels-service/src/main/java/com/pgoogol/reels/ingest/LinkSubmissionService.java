@@ -4,6 +4,7 @@ import com.pgoogol.reels.domain.ingest.Shortcode;
 import com.pgoogol.reels.domain.ingest.ShortcodeParser;
 import com.pgoogol.reels.domain.ingest.SubmitResult;
 import com.pgoogol.reels.domain.model.ReelSource;
+import com.pgoogol.reels.domain.port.ShareLinkResolver;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +19,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class LinkSubmissionService {
 
+    private final ShareLinkResolver shareLinkResolver;
     private final ShortcodeParser shortcodeParser;
     private final ReelIngestService reelIngestService;
 
@@ -31,7 +33,8 @@ public class LinkSubmissionService {
 
     private LinkSubmission submit(String link, ReelSource source, @Nullable String collection) {
 
-        Optional<Shortcode> parsed = shortcodeParser.parse(link);
+        String resolved = shareLinkResolver.resolve(link);
+        Optional<Shortcode> parsed = shortcodeParser.parse(resolved);
         if (parsed.isEmpty()) {
 
             return new LinkSubmission(link, null, new SubmitResult.InvalidLink());

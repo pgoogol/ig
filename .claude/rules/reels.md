@@ -21,6 +21,7 @@ paths:
 | System | Port in `reels-domain` | Adapter package in `reels-service` |
 |---|---|---|
 | Instagram (yt-dlp) | `VideoDownloader` | `download/ytdlp` |
+| Instagram (share links) | `ShareLinkResolver` | `ingest/instagram` |
 | Gemini | `ContentAnalyzer` | `analysis/gemini` |
 | Telegram | `NotificationSender` | `telegram` |
 
@@ -42,6 +43,7 @@ paths:
 | `notification` | notification worker and what the chat has not heard yet |
 | `telegram` | the bot: its replies, notes in HTML, calls to the Bot API |
 | `ingest` | the only way into the queue, shared by the bot, REST and imports |
+| `ingest/instagram` | asks Instagram where a share link leads; depends only on the domain |
 | `reel` | the reel, its queue and repositories |
 | `shared/exception` | `AppException`, error codes, `GlobalExceptionHandler`, `ErrorResponse` |
 | `shared/tracing` | request identifier for logs and error responses |
@@ -102,6 +104,17 @@ point it at the everyday project, because that one holds real notes.
   out. Two phases of `timeout-per-shutdown-phase` come before that, and everything has to fit in
   `stop_grace_period` from Compose, because a killed process saves nothing.
 - Caddy is the only thing visible in the home network. Actuator stays behind it.
+
+## Links
+
+- Copying a link in the Instagram app gives `/share/<code>`, and that code is not the code of the
+  reel. Instagram answers such an address with a redirect to the reel, also without a login.
+- `ShareLinkResolver` swaps these links in the text before `ShortcodeParser` reads it. The parser
+  stays pure and never asks anyone. A link that Instagram says nothing about stays as it was, so
+  it ends like any text without a reel.
+- Only the bot and `POST /reels` need it. An export and the extension give plain addresses.
+- The code of a reel has to be known before its row is created, because it tells whether the
+  service already has that reel.
 
 ## Search
 
@@ -236,7 +249,7 @@ point it at the everyday project, because that one holds real notes.
 |---|---|
 | no Spring, Jackson or SDK in the domain | `bannedDependencies` in `reels-domain`, `ArchitectureTest` |
 | SDKs, HTTP calls and processes only in their adapter | `ArchitectureTest` |
-| `download/ytdlp` and `analysis/gemini` depend only on the domain | `ArchitectureTest` |
+| `download/ytdlp`, `analysis/gemini` and `ingest/instagram` depend only on the domain | `ArchitectureTest` |
 | the response schema has the fields of the domain records | `AnalysisPromptTest` |
 | content of `config`, `shared` and `shared/exception` | `ArchitectureTest` |
 | one exception class | `ArchitectureTest` |
