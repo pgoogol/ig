@@ -22,6 +22,7 @@ paths:
 | System | Port w `reels-domain` | Pakiet adaptera w `reels-service` |
 |---|---|---|
 | Instagram (yt-dlp) | `VideoDownloader` | `download/ytdlp` |
+| Instagram (linki `/share/`) | `ShareLinkResolver` | `ingest/instagram` |
 | Gemini | `ContentAnalyzer` | `analysis/gemini` |
 | Telegram | `NotificationSender` | `telegram` |
 
@@ -43,6 +44,7 @@ paths:
 | `notification` | worker powiadomień i to, czego czat jeszcze nie wie |
 | `telegram` | bot: jego odpowiedzi, notatki w HTML, wywołania Bot API |
 | `ingest` | jedyne wejście do kolejki, wspólne dla bota, REST i importów |
+| `ingest/instagram` | pyta Instagram, dokąd prowadzi link `/share/`; zależy tylko od domeny |
 | `reel` | rolka, jej kolejka i repozytoria |
 | `shared/exception` | `AppException`, kody błędów, `GlobalExceptionHandler`, `ErrorResponse` |
 | `shared/tracing` | identyfikator żądania do logów i odpowiedzi z błędem |
@@ -105,6 +107,17 @@ kieruj go na zwykły projekt, bo tam leżą prawdziwe notatki.
   wylogowuje. Wcześniej mijają dwie fazy po `timeout-per-shutdown-phase`, a całość musi zmieścić
   się w `stop_grace_period` z Compose, bo zabity proces niczego nie zapisze.
 - W domowej sieci widać tylko Caddy. Actuator zostaje za nim.
+
+## Linki
+
+- Link skopiowany w aplikacji Instagrama ma postać `/share/<kod>`, a ten kod nie jest kodem
+  rolki. Instagram odpowiada na taki adres przekierowaniem na rolkę, także bez logowania.
+- `ShareLinkResolver` podmienia takie linki w tekście, zanim przeczyta go `ShortcodeParser`.
+  Parser zostaje czysty i nikogo o nic nie pyta. Link, o którym Instagram nic nie powie, zostaje
+  bez zmian, więc kończy jak tekst bez rolki.
+- Potrzebują tego tylko bot i `POST /reels`. Eksport i rozszerzenie dają zwykłe adresy.
+- Kod rolki musi być znany, zanim powstanie jej wiersz, bo po nim serwis poznaje, że rolkę
+  już ma.
 
 ## Szukanie
 
@@ -240,7 +253,7 @@ kieruj go na zwykły projekt, bo tam leżą prawdziwe notatki.
 |---|---|
 | brak Springa, Jacksona i SDK w domenie | `bannedDependencies` w `reels-domain`, `ArchitectureTest` |
 | SDK, zapytania HTTP i procesy tylko w swoim adapterze | `ArchitectureTest` |
-| `download/ytdlp` i `analysis/gemini` zależą tylko od domeny | `ArchitectureTest` |
+| `download/ytdlp`, `analysis/gemini` i `ingest/instagram` zależą tylko od domeny | `ArchitectureTest` |
 | schemat odpowiedzi ma pola rekordów z domeny | `AnalysisPromptTest` |
 | zawartość `config`, `shared` i `shared/exception` | `ArchitectureTest` |
 | jedna klasa wyjątku | `ArchitectureTest` |

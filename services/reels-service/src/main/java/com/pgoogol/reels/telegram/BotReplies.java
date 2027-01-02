@@ -9,6 +9,7 @@ import com.pgoogol.reels.domain.ingest.SubmitResult.InvalidLink;
 import com.pgoogol.reels.domain.ingest.SubmitResult.Queued;
 import com.pgoogol.reels.domain.model.ReelSource;
 import com.pgoogol.reels.domain.model.WorkerStep;
+import com.pgoogol.reels.domain.port.ShareLinkResolver;
 import com.pgoogol.reels.ingest.ReelIngestService;
 import com.pgoogol.reels.reel.QueueStatus;
 import com.pgoogol.reels.reel.ReelQueue;
@@ -25,7 +26,7 @@ import org.springframework.stereotype.Component;
 public class BotReplies {
 
     private static final String NO_LINK = """
-        Nie widzę linku do rolki. Wyślij adres z Instagrama, a odeślę notatkę.
+        Nie widzę tu rolki. Wyślij jej link z Instagrama, a odeślę notatkę.
         Stan kolejki: /status""";
 
     private static final String STATUS = """
@@ -33,6 +34,7 @@ public class BotReplies {
         Do analizy: %d
         Pobrane przez ostatnią dobę: %d""";
 
+    private final ShareLinkResolver shareLinkResolver;
     private final ShortcodeParser shortcodeParser;
     private final ReelIngestService reelIngestService;
     private final ReelQueue reelQueue;
@@ -43,7 +45,8 @@ public class BotReplies {
 
             return describeQueue();
         }
-        List<Shortcode> shortcodes = shortcodeParser.parseAll(text);
+        String resolved = shareLinkResolver.resolve(text);
+        List<Shortcode> shortcodes = shortcodeParser.parseAll(resolved);
         if (shortcodes.isEmpty()) {
 
             return NO_LINK;

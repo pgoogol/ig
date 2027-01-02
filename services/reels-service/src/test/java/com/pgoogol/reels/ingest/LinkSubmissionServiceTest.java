@@ -28,7 +28,9 @@ class LinkSubmissionServiceTest {
     @BeforeEach
     void createService() {
 
-        service = new LinkSubmissionService(new ShortcodeParser(), reelIngestService);
+        service = new LinkSubmissionService(
+            text -> text.replace("/share/BAbc_12-X", "/reel/DehZj9wggt0"), new ShortcodeParser(),
+            reelIngestService);
     }
 
     @Test
@@ -50,5 +52,24 @@ class LinkSubmissionServiceTest {
             new LinkSubmission("to nie link", null, new InvalidLink()),
             new LinkSubmission(goodLink, shortcode, new Queued(1)));
         verifyNoMoreInteractions(reelIngestService);
+    }
+
+    @Test
+    @DisplayName("link z przycisku „Udostępnij\" dodaje rolkę, do której prowadzi, a wraca taki, jak przyszedł")
+    void submitAll_whenLinkIsShared_submitsReelItLeadsTo() {
+
+        // given
+        Shortcode shortcode = new Shortcode("DehZj9wggt0");
+        String shared = "https://www.instagram.com/share/BAbc_12-X";
+        when(reelIngestService.submit(shortcode, ReelSource.API, null, null))
+            .thenReturn(new Queued(1));
+
+        // when
+        List<LinkSubmission> submissions =
+            service.submitAll(List.of(shared), ReelSource.API, null);
+
+        // then
+        assertThat(submissions).containsExactly(
+            new LinkSubmission(shared, shortcode, new Queued(1)));
     }
 }

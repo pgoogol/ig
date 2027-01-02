@@ -41,7 +41,8 @@ class BotRepliesTest {
     @BeforeEach
     void createReplies() {
 
-        replies = new BotReplies(new ShortcodeParser(), reelIngestService, reelQueue);
+        replies = new BotReplies(text -> text.replace("/share/BAbc_12-X", "/reel/DehZj9wggt0"),
+            new ShortcodeParser(), reelIngestService, reelQueue);
     }
 
     @Test
@@ -57,6 +58,20 @@ class BotRepliesTest {
 
         // then
         assertThat(reply).isEqualTo("Przyjęte, w kolejce: 3");
+    }
+
+    @Test
+    @DisplayName("link z przycisku „Udostępnij\" działa jak zwykły")
+    void replyTo_whenLinkIsShared_submitsReelItLeadsTo() {
+
+        // given
+        submitReturns("DehZj9wggt0", new Queued(1));
+
+        // when
+        String reply = replies.replyTo("https://www.instagram.com/share/BAbc_12-X", CHAT);
+
+        // then
+        assertThat(reply).isEqualTo("Przyjęte, w kolejce: 1");
     }
 
     @Test
@@ -89,7 +104,7 @@ class BotRepliesTest {
         String reply = replies.replyTo("/start", CHAT);
 
         // then
-        assertThat(reply).startsWith("Nie widzę linku do rolki").contains("/status");
+        assertThat(reply).startsWith("Nie widzę tu rolki").contains("/status");
         verifyNoInteractions(reelIngestService);
     }
 

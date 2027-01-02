@@ -65,6 +65,8 @@ springdoc:
     version: openapi_3_1
 
 reels:
+  # tu serwis pyta, dokąd prowadzi link z przycisku „Udostępnij"
+  instagram-url: https://www.instagram.com
   # biblioteka filmów: zapisuje do niej pobieranie, a czyta analiza
   video-directory: /data/reels
   security:

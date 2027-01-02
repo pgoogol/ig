@@ -10,8 +10,9 @@ import java.util.regex.Pattern;
  * Znajduje w tekście linki do rolek. Rozumie {@code /reel/}, {@code /reels/},
  * {@code /p/} i {@code /tv/}, także z nazwą użytkownika w ścieżce i z parametrami.
  *
- * <p>Pomija {@code /share/…}, bo taki link ma inny identyfikator niż rolka, i
- * {@code /reels/audio/…}, czyli stronę ścieżki dźwiękowej.</p>
+ * <p>Pomija {@code /reels/audio/…}, czyli stronę ścieżki dźwiękowej, i {@code /share/…}, bo taki
+ * link ma inny kod niż rolka. Zamienia go wcześniej
+ * {@link com.pgoogol.reels.domain.port.ShareLinkResolver}.</p>
  */
 public class ShortcodeParser {
 
